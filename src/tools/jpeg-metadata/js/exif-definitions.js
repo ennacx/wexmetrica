@@ -269,9 +269,10 @@ function formatExposureTime(value){
     }
 
     const isExact = (v) => {
-        const digits = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
+        const digits  = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
+        const rounded = Number(v.toFixed(digits));
 
-        return (Number(v.toFixed(digits)) === v);
+        return (Math.abs(rounded - v) <= Number.EPSILON * Math.abs(v) * 4);
     };
 
     // 0.5秒以上ならそのまま
