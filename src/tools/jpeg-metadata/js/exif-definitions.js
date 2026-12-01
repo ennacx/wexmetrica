@@ -1,5 +1,6 @@
 /** Exif表示用のタグ定義と項目固有のフォーマット。 */
 
+import { nearlyEqual } from '#utils/format.js';
 import {
     IFD, IFD_TYPE,
     EXIF_TAG, GPS_TAG, TIFF_TAG,
@@ -268,24 +269,15 @@ function formatExposureTime(value){
         return undefined;
     }
 
-    const isExact = (v) => {
-        const digits  = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
-        const rounded = Number(v.toFixed(digits));
+    const digits = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
+    const useReciprocal = (value < 0.5);
 
-        return (Math.abs(rounded - v) <= Number.EPSILON * Math.abs(v) * 4);
-    };
+    const displayValue  = (useReciprocal) ? 1 / value : value;
+    const rounded       = Number(displayValue.toFixed(digits));
+    const approximation = (nearlyEqual(displayValue, rounded)) ? '' : '≈ ';
+    const numerator     = (useReciprocal) ? '1/' : '';
 
-    // 0.5秒以上ならそのまま
-    if(value >= 0.5){
-        const formattedValue = exposureTimeFormat.format(value);
-
-        return `${(isExact(value)) ? '' : '≈ '}${formattedValue} s`;
-    }
-
-    const reciprocal = 1 / value;
-    const formattedReciprocal = exposureTimeFormat.format(reciprocal);
-
-    return `${(isExact(reciprocal)) ? '' : '≈ '}1/${formattedReciprocal} s`;
+    return `${approximation}${numerator}${exposureTimeFormat.format(displayValue)} s`;
 }
 
 /** @typedef {import('./exif-decoder.js').DecodedExifValue} DecodedExifValue */

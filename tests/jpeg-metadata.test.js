@@ -1,14 +1,17 @@
-﻿import test from 'node:test';
+﻿import './helpers/register-utils.js';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
 import { EXIF_TAG, IFD, IFD_TYPE, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif-constants.js';
-import { createExifDisplayModel, getExifThumbnail, inspectJpeg } from '../src/tools/jpeg-metadata/js/exif-inspector.js';
 import { decode } from '../src/tools/jpeg-metadata/js/exif-decoder.js';
-import { previewExifEntry } from '../src/tools/jpeg-metadata/js/exif-formatter.js';
 import { readExif } from '../src/tools/jpeg-metadata/js/exif-reader.js';
-import { cleanedFilename, cleanJpeg } from '../src/tools/jpeg-metadata/js/jpeg-cleaner.js';
-import { getOrientation } from '../src/tools/jpeg-metadata/js/exif-inspector.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
+
+// Load tool modules after the Node import-map hook is registered.
+const { createExifDisplayModel, getExifThumbnail, getOrientation, inspectJpeg } =
+    await import('../src/tools/jpeg-metadata/js/exif-inspector.js');
+const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif-formatter.js');
+const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {
     for(let orientation = 1; orientation <= 8; orientation++){
@@ -239,7 +242,9 @@ test('marks rounded exposure times as approximate and leaves exact exposure time
     const cases = [
         { numerator: 19999992, denominator: 1000000000, expected: `≈ 1/${number.format(50)} s` },
         { numerator: 1234, denominator: 1000, expected: `≈ ${number.format(1.23)} s` },
-        { numerator: 1, denominator: 50, expected: `1/${number.format(50)} s` }
+        { numerator: 1, denominator: 50, expected: `1/${number.format(50)} s` },
+        { numerator: 1, denominator: 125, expected: `1/${number.format(125)} s` },
+        { numerator: 1, denominator: 2, expected: `${number.format(0.5)} s` }
     ];
 
     for(const little of [true, false]){
@@ -490,7 +495,6 @@ test('reports every TIFF range overlapped by one value and refuses location-only
 });
 
 test('UI keeps hostile text literal, downloads a verified Blob, and ignores stale file reads', async () => {
-    await import('./helpers/register-utils.js');
     const { readFileSync } = await import('node:fs');
     const template = readFileSync('src/tools/jpeg-metadata/index.njk', 'utf8');
     class Element {
