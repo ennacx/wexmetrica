@@ -2,27 +2,24 @@ import { MPF_IDENTIFIER_BYTES } from './constants.js';
 import { readMpf } from './reader.js';
 
 /**
- * MPインデックスを調査し、個々の画像をデコードすることなくファイル内の相対範囲を確認する。
+ * `start` と `end` はファイル先頭からのバイト位置。範囲は開始位置を含み、終了位置を含まない。
+ * `issues` には宣言範囲や依存先の検査で検出した問題が入る。
  *
- * @param bytes
- * @param jpeg
- * @return {
- *     {
- *         entries: {
- *             number, type, format,
- *             representative: boolean,
- *             dependentParent: boolean,
- *             dependentChild: boolean,
- *             size: number,
- *             dataOffset: number,
- *             dependencies: [number, number]
- *         }[],
- *         base: *,
- *         offset: *
- *     }
- *     |{error: string}
- *     |null
- * }
+ * @typedef {import('./reader.js').MPEntry & {
+ *     start: number,
+ *     end: number,
+ *     issues: string[]
+ * }} InspectedMPEntry
+ */
+
+/**
+ * MPインデックスを調査し、個々の画像をデコードすることなく、ファイル先頭を基準としたバイト範囲を確認する。
+ *
+ * @param {Uint8Array} bytes - ファイル全体のバイト列。
+ * @param {import('../jpeg-parser.js').JpegInspection} jpeg - 同じファイルの先頭JPEGの解析結果。
+ * @returns {{entries: InspectedMPEntry[], base: number, offset: number} | {error: string} | null}
+ * MPFの解析結果。成功時の `base` はMPヘッダー先頭、`offset` はAPP2マーカー先頭のファイル内バイト位置。
+ * MPFがなければ `null`、解析できなければ `error` を返す。
  */
 export function inspectMpf(bytes, jpeg){
     const segments = jpeg.segments.filter(({ kind }) => (kind === 'MPF'));
@@ -56,15 +53,17 @@ export function inspectMpf(bytes, jpeg){
                 entry.issues.push('Range starts inside the first JPEG');
             }
 
+            // 範囲を確認してから、JPEGの場合のみ宣言範囲の両端がSOI/EOIかを確認する。
             if(entry.size < 4 || entry.end > bytes.length){
                 entry.issues.push('Range is too short or outside the file');
             } else if(
+                // JPEG
                 entry.format === 0
                 && (
-                    bytes[entry.start] !== 0xff
-                    || bytes[entry.start + 1] !== 0xd8
-                    || bytes[entry.end - 2] !== 0xff
-                    || bytes[entry.end - 1] !== 0xd9
+                    // SOI (FF D8) 判定
+                    bytes[entry.start] !== 0xff || bytes[entry.start + 1] !== 0xd8
+                    // EOI (FF D9) 判定
+                    || bytes[entry.end - 2] !== 0xff || bytes[entry.end - 1] !== 0xd9
                 )
             ){
                 entry.issues.push('Range has no JPEG SOI or EOI at its boundaries');
@@ -97,7 +96,11 @@ export function inspectMpf(bytes, jpeg){
             }
         }
 
-        return { entries, base, offset: segment.offset };
+        return {
+            entries,
+            base,
+            offset: segment.offset
+        };
     } catch(e){
         return { error: `MPF at JPEG byte ${segment.offset}: ${e.message}` };
     }
