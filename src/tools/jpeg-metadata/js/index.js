@@ -1,11 +1,13 @@
 ﻿import { getById, createElem } from '#utils/dom.js';
 import { downloadBlob } from '#utils/download.js';
-import { IFD, TIFF_TAG, EXIF_TAG, TAG_NAMES } from './exif-constants.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif-constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
 import { previewExifEntry } from './exif-formatter.js';
 import { createExifDisplayModel, inspectJpeg, getExifThumbnail, getOrientation, readOrientation } from './exif-inspector.js';
 import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
+import { inspectMpf } from './mpf-inspector.js';
+import { MP_TYPE_NAMES } from './mpf-definitions.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
@@ -13,21 +15,22 @@ const LIST_VIEW_LIMIT = 100;
 const get = (id) => getById(`jpeg-${id}`, document);
 const node = (tag, value) => createElem(tag, value, document);
 
-const fileInput = get('file');
-const fileStatus = get('file-status');
-const fileInfo = get('file-info');
+const fileInput   = get('file');
+const fileStatus  = get('file-status');
+const fileInfo    = get('file-info');
 const fileDetails = get('file-details');
-const preview = get('preview');
-const structure = get('structure');
-const issues = get('issues');
-const inspect = get('inspect');
-const gps = get('gps');
-const otherTags = get('other-tags');
-const segments = get('segments');
-const options = get('options');
+const preview     = get('preview');
+const structure   = get('structure');
+const issues      = get('issues');
+const inspect     = get('inspect');
+const gps         = get('gps');
+const otherTags   = get('other-tags');
+const segments    = get('segments');
+const mpfDetails  = get('mpf');
+const options     = get('options');
 const cleanButton = get('clean');
-const download = get('download');
-const result = get('result');
+const download    = get('download');
+const result      = get('result');
 const cleanStatus = get('clean-status');
 const orientation = get('orientation');
 
@@ -61,16 +64,22 @@ function clearPreview(){
  * @returns {Promise<void>}
  */
 async function showPreview(file, inspections, current){
-    const normal = inspections.every(({ exif, error }) => !error && exif &&
-        [IFD.PRIMARY, IFD.THUMBNAIL].every((directory) =>
-            !exif.directories.get(directory)?.has(TIFF_TAG.Orientation) || readOrientation(exif, directory) === 1));
-    const thumbnail = normal ? getExifThumbnail(inspections) : null;
+    const normal = inspections.every(({ exif, error }) => (
+        !error
+        && exif
+        && [IFD.PRIMARY, IFD.THUMBNAIL].every((directory) => (
+            !exif.directories.get(directory)?.has(EXIF_IMAGE_TAG.Orientation)
+            || readOrientation(exif, directory) === 1
+        ))
+    ));
+
+    const thumbnail = (normal) ? getExifThumbnail(inspections) : null;
 
     for(const embedded of ((thumbnail) ? [true, false] : [false])){
         try{
-            const jpeg = (embedded) ?
-                new Blob([thumbnail], { type: 'image/jpeg' }) :
-                file.slice(0, file.size, 'image/jpeg');
+            const jpeg = (embedded)
+                ? new Blob([thumbnail], { type: 'image/jpeg' })
+                : file.slice(0, file.size, 'image/jpeg');
 
             previewUrl = document.defaultView.URL.createObjectURL(jpeg);
             preview.src = previewUrl;
@@ -148,8 +157,9 @@ function updateOrientation(){
  *
  * @param {import('./jpeg-parser.js').JpegInspection} jpeg
  * @param {import('./exif-inspector.js').ExifInspection[]} inspections
+ * @param {ReturnType<typeof inspectMpf>} mpf
  */
-function renderInspection(jpeg, inspections){
+function renderInspection(jpeg, inspections, mpf){
     const fields      = [];
     const coordinates = [];
     const notes       = [];
@@ -173,15 +183,17 @@ function renderInspection(jpeg, inspections){
         if(exif.directories.has(IFD.GPS)){
             gpsCount++;
         }
+
         if(exif.directories.has(IFD.THUMBNAIL)){
             opaque.add('IFD1 / possible thumbnail');
         }
         if(exif.directories.get(IFD.EXIF)?.has(EXIF_TAG.MakerNote)){
             opaque.add('MakerNote');
         }
-        if(exif.directories.get(IFD.PRIMARY)?.has(TIFF_TAG.SubIFDs)){
+        if(exif.directories.get(IFD.PRIMARY)?.has(EXIF_IMAGE_TAG.SubIFDs)){
             opaque.add('additional SubIFDs');
         }
+
         if(exif.issues.length && notes.length < 8){
             const locations = exif.issueRanges.slice(0, 4).map(
                 ({ issue, start, end }) => `${issue} at TIFF offset ${start} (${end - start} B)`
@@ -300,9 +312,61 @@ function renderInspection(jpeg, inspections){
 
     get('segment-rows').replaceChildren(rows);
 
+    if(mpf?.error){
+        notes.push(mpf.error);
+    } else if(mpf){
+        const { entries, base, offset } = mpf;
+        const displayed = entries.slice(0, LIST_VIEW_LIMIT);
+        const summary   = [`APP2 at JPEG byte ${offset}. MP header at byte ${base}. ${entries.length} indexed image(s).`];
+
+        if(displayed.length < entries.length){
+            summary.push(`Showing the first ${displayed.length} entries.`);
+        }
+
+        get('mpf-summary').textContent = summary.join(' ');
+
+        get('mpf-rows').replaceChildren(...displayed.map((entry) => {
+            const type = `0x${entry.type.toString(16).padStart(6, '0')}`;
+            const name = MP_TYPE_NAMES.get(entry.type);
+
+            const details = [
+                (entry.format === 0) ? 'JPEG' : `Unknown format (${entry.format})`,
+                (entry.representative) ? 'Representative' : '',
+                (entry.dependentParent) ? 'Dependent parent' : '',
+                (entry.dependentChild) ? 'Dependent child' : '',
+                ...entry.issues
+            ].filter(Boolean).join(' · ');
+
+            const row = node('tr');
+
+            for(const value of [
+                (entry.number === 1) ? '1 (first)' : String(entry.number),
+                (name) ? name : type,
+                String(entry.dataOffset),
+                String(entry.start),
+                String(entry.size),
+                entry.dependencies.filter(Boolean).join(', ') || '—',
+                details
+            ]){
+                row.append(node('td', value));
+            }
+
+            return row;
+        }));
+
+        mpfDetails.hidden = false;
+
+        const affected = entries.filter(({ issues }) => issues.length).length;
+
+        if(affected){
+            notes.push(`MPF: ${affected} image(s) have range or dependency issues. See MPF images for details.`);
+        }
+    }
+
     if(jpeg.restrictions.length){
         notes.unshift(`Cleanup unavailable: ${jpeg.restrictions.join(', ')}.`);
     }
+
     get('issue-list').replaceChildren(...notes.map((note) => node('li', note)));
 
     issues.hidden    = (!notes.length);
@@ -326,8 +390,10 @@ fileInput.addEventListener('change', async () => {
     gps.open       = false;
     otherTags.open = false;
     segments.open  = true;
+    mpfDetails.open = true;
+    mpfDetails.hidden = true;
 
-    for(const id of ['file-info', 'issue-list', 'exif-summary', 'exif-fields', 'gps-fields', 'tag-list', 'segment-rows']){
+    for(const id of ['file-info', 'issue-list', 'exif-summary', 'exif-fields', 'gps-fields', 'tag-list', 'segment-rows', 'mpf-summary', 'mpf-rows']){
         get(id).replaceChildren();
     }
 
@@ -381,6 +447,7 @@ fileInput.addEventListener('change', async () => {
 
         const { width, height } = jpeg;
         const display = getDisplayDimensions(width, height, getOrientation(inspections));
+
         const dimensions = (w, h) => `${w} × ${h} px (${formatAspectRatio(w, h)})`;
 
         facts(fileInfo, [
@@ -390,7 +457,7 @@ fileInput.addEventListener('change', async () => {
             ...((display.width !== width || display.height !== height) ?
                 [['Stored dimensions', dimensions(width, height)]] : []),
         ]);
-        renderInspection(jpeg, inspections);
+        renderInspection(jpeg, inspections, inspectMpf(bytes, jpeg));
 
         input = {
             bytes,

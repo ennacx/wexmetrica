@@ -1,7 +1,14 @@
 /**
  * TIFFとExifのディレクトリ名、型、タグID、列挙値。
+ *
  * @see https://www.cipa.jp/std/documents/j/DC-X008-2019-J.pdf
  */
+
+export {
+    IFD_TYPE, LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER, TYPE_BYTES, TYPE_NAMES,
+    TIFF_MAGIC, TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES
+} from './tiff-constants.js';
+
 export const IFD = Object.freeze({
     PRIMARY:          'IFD0',
     EXIF:             'Exif SubIFD',
@@ -10,46 +17,7 @@ export const IFD = Object.freeze({
     THUMBNAIL:        'IFD1'
 });
 
-/** TIFFのIFDエントリで使う型名と型番号の対応。 */
-export const IFD_TYPE = Object.freeze({
-    BYTE:       1,
-    ASCII:      2,
-    SHORT:      3,
-    LONG:       4,
-    RATIONAL:   5, // 最初のlongが分子、次のlongが分母。
-    SBYTE:      6, // Signed byte
-    UNDEFINED:  7, // 8bit byte
-    SSHORT:     8, // Signed short
-    SLONG:      9, // Signed long
-    SRATIONAL: 10, // Signed rational
-    FLOAT:     11,
-    DOUBLE:    12,
-    IFD:       13, // TIFF Technical Note 1
-});
-
-/** リトルエンディアンのバイトオーダー */
-export const LITTLE_ENDIAN_BYTE_ORDER = 0x4949;
-/** ビッグエンディアンのバイトオーダー */
-export const BIG_ENDIAN_BYTE_ORDER    = 0x4d4d;
-
-/**
- * TYPE_BYTES のインデックスはTIFF型番号、値はその型に当てはまるバイト数
- * インデックス0の値は、不正な型番号を弾くための番兵値。
- *
- * ex. Idx.2 = ASCII(1 byte)、Idx.3 = SHORT(2 bytes)、Idx.4 = LONG(4 bytes)、Idx.5 = RATIONAL(8 bytes)
- *
- * @type {number[]}
- */
-export const TYPE_BYTES = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
-export const TYPE_NAMES = new Map(Object.entries(IFD_TYPE).map(([name, type]) => [type, name]));
-export const TIFF_MAGIC = 42;
-export const TIFF_HEADER_BYTES = 8;
-export const IFD_ENTRY_BYTES = 12;
-/** IFDのタグ件数（2バイト）と次のIFDへのポインター（4バイト）。 */
-export const IFD_DIRECTORY_OVERHEAD = 6;
-export const IFD_INLINE_VALUE_BYTES = 4;
-
-export const TIFF_TAG = Object.freeze({
+export const EXIF_IMAGE_TAG = Object.freeze({
     Compression:                 0x0103,
     ImageDescription:            0x010e,
     Make:                        0x010f,
@@ -134,13 +102,13 @@ export const INTEROPERABILITY_TAG = Object.freeze({
     InteroperabilityVersion: 0x0002
 });
 
-const tiffTagNames = new Map(Object.entries(TIFF_TAG).map(([name, tag]) => [tag, name]));
-const exifTagNames = new Map(Object.entries(EXIF_TAG).map(([name, tag]) => [tag, name]));
+const exifImageTagNames        = new Map(Object.entries(EXIF_IMAGE_TAG).map(([name, tag]) => [tag, name]));
+const exifTagNames             = new Map(Object.entries(EXIF_TAG).map(([name, tag]) => [tag, name]));
 const interoperabilityTagNames = new Map(Object.entries(INTEROPERABILITY_TAG).map(([name, tag]) => [tag, name]));
 
 export const TAG_NAMES = Object.freeze({
-    [IFD.PRIMARY]: tiffTagNames,
-    [IFD.THUMBNAIL]: tiffTagNames,
+    [IFD.PRIMARY]: exifImageTagNames,
+    [IFD.THUMBNAIL]: exifImageTagNames,
     [IFD.EXIF]: exifTagNames,
     [IFD.INTEROPERABILITY]: interoperabilityTagNames,
 });

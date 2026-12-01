@@ -28,6 +28,10 @@ Expand **Other Exif tags** for additional fields, including standard tag names w
 
 **Remove location only** rebuilds a single supported Exif APP1 from its retained values and removes the GPS directory and its separately stored data. Typical supported retained tags include camera make/model, Orientation, dates, software, copyright, ISO, focal length, and exposure. Files containing unknown or unsupported Exif tags, MakerNote, extra directories, thumbnails, overlapping TIFF references or unexplained nonzero TIFF data are refused. XMP, IPTC, ICC, comments and other potentially opaque metadata also cause this mode to refuse output. Selecting **Remove metadata** is a separate choice.
 
+## MPF images
+
+For files with a readable MP Index, **JPEG structure** shows up to 100 indexed images with their type, size, dependencies, and offsets. **MP offset** is the stored value, relative to the MP header for additional images. **File offset** is measured from the start of the file. The first image starts at file offset 0. **Issues** reports unreadable indexes and points to entries with range or dependency problems. JPEG range checks inspect SOI and EOI markers at the declared boundaries without decoding the additional images. MPF files can be inspected with cleanup disabled.
+
 ## Compatibility and privacy
 
 Display dimensions use the first valid main-image Exif Orientation (1–8), defaulting to Normal when no valid value is available. Orientations 5–8 swap width and height; reflection alone does not change dimensions. Ratios within 1% of a known ratio use that label, with `≈` for an approximation. Other ratios use the exact reduced dimensions. Conflicting or incorrect metadata can still produce an unexpected orientation; the tool does not infer the intended direction from image content.

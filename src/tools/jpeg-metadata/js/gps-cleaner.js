@@ -3,7 +3,7 @@
  */
 
 import {
-    IFD, IFD_TYPE, TIFF_TAG, EXIF_TAG, TIFF_MAGIC, LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER,
+    IFD, IFD_TYPE, EXIF_IMAGE_TAG, EXIF_TAG, TIFF_MAGIC, LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER,
     TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES, TYPE_NAMES
 } from './exif-constants.js';
 import { readExif } from './exif-reader.js';
@@ -21,8 +21,8 @@ import { readExif } from './exif-reader.js';
  */
 const ASCII_TAGS = {
     [IFD.PRIMARY]: new Set([
-        TIFF_TAG.ImageDescription, TIFF_TAG.Make, TIFF_TAG.Model, TIFF_TAG.Software,
-        TIFF_TAG.DateTime, TIFF_TAG.Artist, TIFF_TAG.Copyright
+        EXIF_IMAGE_TAG.ImageDescription, EXIF_IMAGE_TAG.Make, EXIF_IMAGE_TAG.Model, EXIF_IMAGE_TAG.Software,
+        EXIF_IMAGE_TAG.DateTime, EXIF_IMAGE_TAG.Artist, EXIF_IMAGE_TAG.Copyright
     ]),
     [IFD.EXIF]: new Set([
         EXIF_TAG.DateTimeOriginal, EXIF_TAG.DateTimeDigitized, EXIF_TAG.OffsetTime,
@@ -38,10 +38,10 @@ const ASCII_TAGS = {
  */
 const SCALAR_TYPES = {
     [IFD.PRIMARY]: {
-        [TIFF_TAG.Orientation]: [IFD_TYPE.SHORT],
-        [TIFF_TAG.XResolution]: [IFD_TYPE.RATIONAL],
-        [TIFF_TAG.YResolution]: [IFD_TYPE.RATIONAL],
-        [TIFF_TAG.ResolutionUnit]: [IFD_TYPE.SHORT]
+        [EXIF_IMAGE_TAG.Orientation]: [IFD_TYPE.SHORT],
+        [EXIF_IMAGE_TAG.XResolution]: [IFD_TYPE.RATIONAL],
+        [EXIF_IMAGE_TAG.YResolution]: [IFD_TYPE.RATIONAL],
+        [EXIF_IMAGE_TAG.ResolutionUnit]: [IFD_TYPE.SHORT]
     },
     [IFD.EXIF]: {
         [EXIF_TAG.ExposureTime]: [IFD_TYPE.RATIONAL],
@@ -121,13 +121,13 @@ export function rebuildWithoutGps(exif){
     }
 
     const retained = [
-        [IFD.PRIMARY, [...primary.values()].filter(({ tag }) => (tag !== TIFF_TAG.GPSInfoIFDPointer))],
+        [IFD.PRIMARY, [...primary.values()].filter(({ tag }) => (tag !== EXIF_IMAGE_TAG.GPSInfoIFDPointer))],
         ...((sub) ? [[IFD.EXIF, [...sub.values()]]] : [])
     ];
 
     for(const [name, entries] of retained){
         for(const entry of entries){
-            if(name === IFD.PRIMARY && entry.tag === TIFF_TAG.ExifIFDPointer){
+            if(name === IFD.PRIMARY && entry.tag === EXIF_IMAGE_TAG.ExifIFDPointer){
                 continue;
             }
 
@@ -196,7 +196,7 @@ export function rebuildWithoutGps(exif){
 
             const field = offset + 8;
 
-            if(name === IFD.PRIMARY && tag === TIFF_TAG.ExifIFDPointer){
+            if(name === IFD.PRIMARY && tag === EXIF_IMAGE_TAG.ExifIFDPointer){
                 view.setUint32(field, offsets.get(IFD.EXIF), little);
             } else if(data.length <= IFD_INLINE_VALUE_BYTES){
                 tiff.set(data, field);
@@ -224,7 +224,7 @@ export function rebuildWithoutGps(exif){
         }
 
         for(const entry of entries){
-            if(name === IFD.PRIMARY && entry.tag === TIFF_TAG.ExifIFDPointer) {
+            if(name === IFD.PRIMARY && entry.tag === EXIF_IMAGE_TAG.ExifIFDPointer) {
                 continue;
             }
 

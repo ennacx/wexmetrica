@@ -6,18 +6,18 @@
  * @see https://printtechnologies.org/standards/files/tiff-v6.pdf
  */
 
-import { IFD_TYPE, TYPE_BYTES } from './exif-constants.js';
+import { IFD_TYPE, TYPE_BYTES } from './tiff-constants.js';
 
 /**
- * @typedef {{numerator: number, denominator: number}} ExifRational
+ * @typedef {{numerator: number, denominator: number}} TiffRational
  */
 
 /**
  * @typedef {(
  *   {kind: 'text', text: string, truncated: boolean}
- *   | {kind: 'numeric', values: (number | ExifRational)[], truncated: boolean}
+ *   | {kind: 'numeric', values: (number | TiffRational)[], truncated: boolean}
  *   | {kind: 'binary', bytes: Uint8Array}
- * )} DecodedExifValue
+ * )} DecodedTiffValue
  */
 
 /**
@@ -25,10 +25,10 @@ import { IFD_TYPE, TYPE_BYTES } from './exif-constants.js';
  *
  * ASCII型はUTF-8で読み、NULを保持する。分数は分母が0でも分子と分母をそのまま保持する。
  *
- * @param {import('./exif-reader.js').ExifEntry} entry - 解析済みタグ。
+ * @param {{data: Uint8Array, type: number, count: number}} entry - 解析済みタグ。
  * @param {boolean} little - TIFFがリトルエンディアンなら `true`。
  * @param {{maxTextBytes?: number, maxElements?: number}} [limits] - 文字列の最大バイト数と数値・分数の最大要素数。省略すると全体を読む。
- * @returns {DecodedExifValue} 型に応じてデコードした値。バイナリ型は元のビューを返す。
+ * @returns {DecodedTiffValue} 型に応じてデコードした値。バイナリ型は元のビューを返す。
  */
 export function decode(entry, little, { maxTextBytes = Infinity, maxElements = Infinity } = {}){
     const { data, type, count } = entry;
@@ -44,7 +44,7 @@ export function decode(entry, little, { maxTextBytes = Infinity, maxElements = I
     }
 
     const view   = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    /** @type {(number | ExifRational)[]} */
+    /** @type {(number | TiffRational)[]} */
     const values = [];
 
     for(let i = 0; i < Math.min(count, maxElements); i++){

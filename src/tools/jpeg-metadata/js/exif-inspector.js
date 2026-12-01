@@ -2,10 +2,10 @@
  * JPEGのExif APP1を読み取り、Inspectの表示モデルを組み立てる。
  */
 
-import { IFD, IFD_TYPE, TIFF_TAG } from './exif-constants.js';
+import { decode as tiffDecode } from './tiff-decoder.js';
+import { IFD, IFD_TYPE, EXIF_IMAGE_TAG } from './exif-constants.js';
 import { EXIF_DEFINITIONS } from './exif-definitions.js';
 import { readExif } from './exif-reader.js';
-import { decode as exifDecode } from './exif-decoder.js';
 import { formatExifEntry } from './exif-formatter.js';
 
 /**
@@ -22,13 +22,13 @@ import { formatExifEntry } from './exif-formatter.js';
  * @returns {number|undefined} 有効値。欠落・不正ならundefined。
  */
 export function readOrientation(exif, directory = IFD.PRIMARY){
-    const entry = exif.directories.get(directory)?.get(TIFF_TAG.Orientation);
+    const entry = exif.directories.get(directory)?.get(EXIF_IMAGE_TAG.Orientation);
 
     if(!entry || entry.type !== IFD_TYPE.SHORT || entry.count !== 1){
         return undefined;
     }
 
-    const decoded = exifDecode(entry, exif.little);
+    const decoded = tiffDecode(entry, exif.little);
     const value = (decoded.kind === 'numeric') ? decoded.values[0] : undefined;
 
     return (Number.isInteger(value) && value >= 1 && value <= 8)
