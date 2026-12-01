@@ -1,4 +1,4 @@
-import { MPF_ENTRY_TAG } from './mpf-constants.js';
+import { MPF_ENTRY_TAG } from './constants.js';
 
 export const MP_TYPE_NAMES = new Map([
     [MPF_ENTRY_TAG.Undefined, 'Undefined'],

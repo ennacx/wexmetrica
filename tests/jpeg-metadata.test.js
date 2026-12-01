@@ -2,16 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
-import { decode } from '../src/tools/jpeg-metadata/js/tiff-decoder.js';
-import { EXIF_TAG, IFD, IFD_TYPE, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif-constants.js';
-import { readExif } from '../src/tools/jpeg-metadata/js/exif-reader.js';
+import { decode } from '../src/tools/jpeg-metadata/js/tiff/decoder.js';
+import { EXIF_TAG, IFD, IFD_TYPE, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
+import { readExif } from '../src/tools/jpeg-metadata/js/exif/reader.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
-import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf-inspector.js';
+import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
 
 // Load tool modules after the Node import-map hook is registered.
 const { createExifDisplayModel, getExifThumbnail, getOrientation, inspectJpeg } =
-    await import('../src/tools/jpeg-metadata/js/exif-inspector.js');
-const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif-formatter.js');
+    await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
+const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
 const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {

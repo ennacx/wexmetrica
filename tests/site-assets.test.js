@@ -93,7 +93,8 @@ test('native asset allowlist retains shared modules and Worker imports while exc
         'assets/js/components/copy-button.js', 'assets/js/components/notice.js',
         'assets/js/components/split-pane.js', 'assets/js/utils/text.js',
         'json-editor/js/tree-renderer.js',
-        'regex-tester/js/workers/javascript.worker.js', 'regex-tester/js/engines/javascript.js'
+        'regex-tester/js/workers/javascript.worker.js', 'regex-tester/js/engines/javascript.js',
+        'jpeg-metadata/js/exif/reader.js', 'jpeg-metadata/js/mpf/reader.js', 'jpeg-metadata/js/tiff/reader.js'
     ]){
         assert.ok(files.has(filename), filename);
     }

@@ -6,7 +6,7 @@
  * @see https://printtechnologies.org/standards/files/tiff-v6.pdf
  */
 
-import { IFD_TYPE, TYPE_BYTES } from './tiff-constants.js';
+import { IFD_TYPE, TYPE_BYTES } from './constants.js';
 
 /**
  * @typedef {{numerator: number, denominator: number}} TiffRational

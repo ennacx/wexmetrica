@@ -1,5 +1,5 @@
-import { MPF_IDENTIFIER_BYTES } from './mpf-constants.js';
-import { readMpf } from './mpf-reader.js';
+import { MPF_IDENTIFIER_BYTES } from './constants.js';
+import { readMpf } from './reader.js';
 
 /**
  * MPインデックスを調査し、個々の画像をデコードすることなくファイル内の相対範囲を確認する。

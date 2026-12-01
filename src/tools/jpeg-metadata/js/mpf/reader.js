@@ -1,8 +1,8 @@
-import { MP_ENTRY_BYTES, MP_INDEX_TAG } from './mpf-constants.js';
+import { MP_ENTRY_BYTES, MP_INDEX_TAG } from './constants.js';
 import {
     IFD_TYPE, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, TIFF_HEADER_BYTES
-} from './tiff-constants.js';
-import { readTiffHeader } from './tiff-reader.js';
+} from '../tiff/constants.js';
+import { readTiffHeader } from '../tiff/reader.js';
 
 /**
  * MPF識別子の後に続くAPP2データから、MPインデックスIFDを読み取る。

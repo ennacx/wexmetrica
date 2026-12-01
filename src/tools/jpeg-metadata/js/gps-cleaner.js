@@ -5,8 +5,8 @@
 import {
     IFD, IFD_TYPE, EXIF_IMAGE_TAG, EXIF_TAG, TIFF_MAGIC, LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER,
     TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES, TYPE_NAMES
-} from './exif-constants.js';
-import { readExif } from './exif-reader.js';
+} from './exif/constants.js';
+import { readExif } from './exif/reader.js';
 
 /**
  * CIPA DC-X008-2019 日本語版 §4.6.3 (Exif固有のIFD)、§4.6.6 表15 (GPSタグ)、§4.7.2 (APP1)
@@ -85,7 +85,7 @@ const GPS_TYPES = [
  * ASCIIタグと4バイトのバージョンタグのほか、許可リストにある単一値を対象とする。
  *
  * @param {string} directory - IFD名。
- * @param {Pick<import('./exif-reader.js').ExifEntry, 'tag' | 'type' | 'count'>} entry - タグID、型、要素数。
+ * @param {Pick<import('./exif/exif-reader.js').ExifEntry, 'tag' | 'type' | 'count'>} entry - タグID、型、要素数。
  * @returns {boolean} タグID・型・要素数が移設条件を満たす場合は `true`。実際の値の検証は再構築側で行う。
  */
 function isRelocatableTag(directory, { tag, type, count }){
@@ -104,7 +104,7 @@ function isRelocatableTag(directory, { tag, type, count }){
  * GPSポインタとGPS IFDの値を除き、保持するIFDと値を新しいAPP1に書き出す。
  * 出力TIFFを再解析し、GPSがなく、保持したタグの型・要素数・値が一致することを確認する。
  *
- * @param {import('./exif-reader.js').ExifData} exif - 元のExif APP1を解析した結果。
+ * @param {import('./exif/exif-reader.js').ExifData} exif - 元のExif APP1を解析した結果。
  * @returns {Uint8Array | null} マーカーと長さ欄を含むExif APP1全体。保持対象の検査を通り、GPS IFDがなければ `null`。
  * @throws {Error} 未対応のタグや構造、APP1のサイズ超過、または再構築結果の検証失敗。
  */

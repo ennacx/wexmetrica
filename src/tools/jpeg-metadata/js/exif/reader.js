@@ -29,9 +29,12 @@
  * 値の意味解釈・表示・再構築は行わない。
  */
 
-import { IFD, EXIF_IMAGE_TAG, EXIF_TAG } from './exif-constants.js';
-import { IFD_TYPE, TYPE_BYTES, TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES } from './tiff-constants.js';
-import { readTiffHeader } from './tiff-reader.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG } from './constants.js';
+import {
+    IFD_TYPE, IFD_DIRECTORY_OVERHEAD, IFD_ENTRY_BYTES, IFD_INLINE_VALUE_BYTES,
+    TYPE_BYTES, TIFF_HEADER_BYTES
+} from '../tiff/constants.js';
+import { readTiffHeader } from '../tiff/reader.js';
 
 /**
  * @typedef {object} ExifEntry

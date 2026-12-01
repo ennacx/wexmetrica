@@ -1,7 +1,7 @@
 import {
     BIG_ENDIAN_BYTE_ORDER, LITTLE_ENDIAN_BYTE_ORDER,
     TIFF_HEADER_BYTES, TIFF_MAGIC
-} from './tiff-constants.js';
+} from './constants.js';
 
 /**
  * ExifとMPFで共有されるバイトオーダー、および最初のIFDオフセットを読み取る。

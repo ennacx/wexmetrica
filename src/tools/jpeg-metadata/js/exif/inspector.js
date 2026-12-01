@@ -2,11 +2,11 @@
  * JPEGのExif APP1を読み取り、Inspectの表示モデルを組み立てる。
  */
 
-import { decode as tiffDecode } from './tiff-decoder.js';
-import { IFD, IFD_TYPE, EXIF_IMAGE_TAG } from './exif-constants.js';
-import { EXIF_DEFINITIONS } from './exif-definitions.js';
-import { readExif } from './exif-reader.js';
-import { formatExifEntry } from './exif-formatter.js';
+import { decode as tiffDecode } from '../tiff/decoder.js';
+import { IFD, IFD_TYPE, EXIF_IMAGE_TAG } from './constants.js';
+import { EXIF_DEFINITIONS } from './definitions.js';
+import { readExif } from './reader.js';
+import { formatExifEntry } from './formatter.js';
 
 /**
  * @typedef {object} ExifDisplayModel
@@ -90,7 +90,7 @@ export function createExifDisplayModel(exif){
  * Exif APP1ごとの読み取り結果。失敗時は元のセグメントとエラー文を保持する。
  *
  * @typedef {(
- *   {segment: import('./jpeg-parser.js').JpegSegment, exif: import('./exif-reader.js').ExifData, error?: undefined}
+ *   {segment: import('../jpeg-parser.js').JpegSegment, exif: import('./exif-reader.js').ExifData, error?: undefined}
  *   | {segment: import('./jpeg-parser.js').JpegSegment, exif?: undefined, error: string}
  *   )} ExifInspection
  */
@@ -99,7 +99,7 @@ export function createExifDisplayModel(exif){
  * JPEG内のExif APP1をファイル順に同期解析し、個別の失敗を結果に記録する。
  *
  * @param {Uint8Array} bytes - JPEGの元バイト列。
- * @param {import('./jpeg-parser.js').JpegInspection} jpeg - 同じバイト列を解析した結果。
+ * @param {import('../jpeg-parser.js').JpegInspection} jpeg - 同じバイト列を解析した結果。
  * @returns {ExifInspection[]} Exif APP1 ごとの結果。Exifセグメントがなければ空配列。
  */
 export function inspectJpeg(bytes, jpeg){

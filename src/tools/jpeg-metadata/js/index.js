@@ -1,13 +1,13 @@
 ﻿import { getById, createElem } from '#utils/dom.js';
 import { downloadBlob } from '#utils/download.js';
-import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif-constants.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
-import { previewExifEntry } from './exif-formatter.js';
-import { createExifDisplayModel, inspectJpeg, getExifThumbnail, getOrientation, readOrientation } from './exif-inspector.js';
+import { previewExifEntry } from './exif/formatter.js';
+import { createExifDisplayModel, inspectJpeg, getExifThumbnail, getOrientation, readOrientation } from './exif/inspector.js';
 import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
-import { inspectMpf } from './mpf-inspector.js';
-import { MP_TYPE_NAMES } from './mpf-definitions.js';
+import { inspectMpf } from './mpf/inspector.js';
+import { MP_TYPE_NAMES } from './mpf/definitions.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
@@ -59,7 +59,7 @@ function clearPreview(){
  * 元JPEGのOrientationはブラウザーに適用させ、CSSでの二重回転を避ける。
  *
  * @param {File} file - 選択したJPEG。
- * @param {import('./exif-inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
+ * @param {import('./exif/exif-inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
  * @param {number} current - 選択時のリビジョン。
  * @returns {Promise<void>}
  */
@@ -156,7 +156,7 @@ function updateOrientation(){
  * インスペクションのレンダリングをする。
  *
  * @param {import('./jpeg-parser.js').JpegInspection} jpeg
- * @param {import('./exif-inspector.js').ExifInspection[]} inspections
+ * @param {import('./exif/exif-inspector.js').ExifInspection[]} inspections
  * @param {ReturnType<typeof inspectMpf>} mpf
  */
 function renderInspection(jpeg, inspections, mpf){

@@ -5,7 +5,7 @@ import {
     IFD, IFD_TYPE,
     EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG,
     FLASH_BITS
-} from './exif-constants.js';
+} from './constants.js';
 
 /** 解像度の範囲 */
 const resolutionUnits = Object.freeze({
@@ -280,7 +280,7 @@ function formatExposureTime(value){
     return `${approximation}${numerator}${exposureTimeFormat.format(displayValue)} s`;
 }
 
-/** @typedef {import('./tiff-decoder.js').DecodedTiffValue} DecodedTiffValue */
+/** @typedef {import('../tiff/tiff-decoder.js').DecodedTiffValue} DecodedTiffValue */
 
 /**
  * @typedef {object} ExifDefinition

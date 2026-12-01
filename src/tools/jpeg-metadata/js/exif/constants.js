@@ -7,7 +7,7 @@
 export {
     IFD_TYPE, LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER, TYPE_BYTES, TYPE_NAMES,
     TIFF_MAGIC, TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES
-} from './tiff-constants.js';
+} from '../tiff/constants.js';
 
 export const IFD = Object.freeze({
     PRIMARY:          'IFD0',
