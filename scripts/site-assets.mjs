@@ -61,8 +61,14 @@ export function createAssetPlan(tools){
                 watchIgnores.push(`${source}/js/${file}`);
             }
         } else{
-            // 各ディレクトリを個別に登録しWorkerの相対import構造を保持する
-            const directories = (slug === 'regex-tester') ? ['js', 'js/engines', 'js/workers'] : ['js'];
+            // 配信対象のディレクトリを個別に登録し、相対importを維持する。
+            const directories = ['js'];
+            if(slug === 'regex-tester'){
+                directories.push('js/engines', 'js/workers');
+            }
+            if(slug === 'jpeg-metadata'){
+                directories.push('js/exif', 'js/mpf', 'js/tiff');
+            }
 
             for(const directory of directories){
                 passthrough[`${source}/${directory}/*.js`] = `${slug}/${directory}`;

@@ -29,11 +29,12 @@
  * 値の意味解釈・表示・再構築は行わない。
  */
 
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG } from './constants.js';
 import {
-    IFD, IFD_TYPE, TIFF_TAG, EXIF_TAG, TYPE_BYTES, TIFF_MAGIC,
-    TIFF_HEADER_BYTES, IFD_ENTRY_BYTES, IFD_DIRECTORY_OVERHEAD, IFD_INLINE_VALUE_BYTES,
-    LITTLE_ENDIAN_BYTE_ORDER, BIG_ENDIAN_BYTE_ORDER
-} from './exif-constants.js';
+    IFD_TYPE, IFD_DIRECTORY_OVERHEAD, IFD_ENTRY_BYTES, IFD_INLINE_VALUE_BYTES,
+    TYPE_BYTES, TIFF_HEADER_BYTES
+} from '../tiff/constants.js';
+import { readTiffHeader } from '../tiff/reader.js';
 
 /**
  * @typedef {object} ExifEntry
@@ -50,11 +51,11 @@ import {
  * @property {Map<string, Map<number, ExifEntry>>} directories - IFD名ごとのエントリ。内側のキーはタグID。
  * @property {string[]} issues - 範囲の重複など、読み取れたがGPS削除時の再構築を妨げる問題。
  * @property {{issue: string, start: number, end: number}[]} issueRanges - 問題を検出したTIFF相対の範囲。開始位置を含み、終了位置を含まない。
- * @property {Uint8Array | null} thumbnail - IFD1の参照範囲とJPEGの開始・終了マーカーを確認した候補。入力とメモリを共有し、復号は行わない。候補がなければ `null`。
+ * @property {{offset: number, length: number} | null} thumbnail - JPEGの境界を確認したサムネイルのTIFF相対範囲。
  */
 
 /**
- * TIFFヘッダとIFD0を同期解析し、参照があればExif IFD・GPS IFD・IFD1・Interoperability IFDも読む。
+ * TIFFヘッダ と IFD0 を同期解析し、参照があれば Exif IFD・GPS IFD・IFD1・Interoperability IFD も読む。
  * 領域の重複、値のパディングや未参照領域にある非ゼロバイトは `issues` に記録する。
  *
  * @param {Uint8Array} tiff - Exif識別子の直後から始まるTIFFデータ。オフセットの基準はこのビューの先頭。
@@ -63,10 +64,13 @@ import {
  */
 export function readExif(tiff){
     const view  = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
-    const order = tiff[0] << 8 | tiff[1];
+    const header = readTiffHeader(view);
 
-    // TIFFの先頭2バイトで "II" (リトルエンディアン) "MM" (ビッグエンディアン) を判定
-    const little = (order === LITTLE_ENDIAN_BYTE_ORDER);
+    if(!header){
+        throw new Error('Invalid Exif TIFF header.');
+    }
+
+    const { little, firstIfd } = header;
 
     const ranges      = [{ start: 0, end: TIFF_HEADER_BYTES }];
     const directories = new Map();
@@ -230,16 +234,12 @@ export function readExif(tiff){
 
     // 8バイトのTIFFヘッダ。位置2に固定値42(0x002a)、位置4に最初のIFDへのオフセット。
     // IFDや外部値へのオフセットはTIFFヘッダ先頭からの相対バイト位置。
-    if(tiff.length < TIFF_HEADER_BYTES || (!little && order !== BIG_ENDIAN_BYTE_ORDER) || view.getUint16(2, little) !== TIFF_MAGIC){
-        throw new Error('Invalid Exif TIFF header.');
-    }
-
-    const ifd1    = readDirectory(IFD.PRIMARY, view.getUint32(4, little));
+    const ifd1    = readDirectory(IFD.PRIMARY, firstIfd);
     const primary = directories.get(IFD.PRIMARY);
 
     for(const [name, offset] of [
-        [IFD.EXIF, pointer(primary, TIFF_TAG.ExifIFDPointer)],   // ExifIFDPointer
-        [IFD.GPS, pointer(primary, TIFF_TAG.GPSInfoIFDPointer)], // GPSInfoIFDPointer
+        [IFD.EXIF, pointer(primary, EXIF_IMAGE_TAG.ExifIFDPointer)],   // ExifIFDPointer
+        [IFD.GPS, pointer(primary, EXIF_IMAGE_TAG.GPSInfoIFDPointer)], // GPSInfoIFDPointer
         [IFD.THUMBNAIL, ifd1 || null]
     ]){
         if(offset !== null && readDirectory(name, offset)){
@@ -263,8 +263,8 @@ export function readExif(tiff){
     let thumbnailJpeg = null;
 
     if(thumbnail){
-        const start = pointer(thumbnail, TIFF_TAG.JPEGInterchangeFormat);       // JPEGInterchangeFormat (TIFF先頭からの位置)
-        const size  = pointer(thumbnail, TIFF_TAG.JPEGInterchangeFormatLength); // JPEGInterchangeFormatLength (バイト数)
+        const start = pointer(thumbnail, EXIF_IMAGE_TAG.JPEGInterchangeFormat);       // JPEGInterchangeFormat (TIFF先頭からの位置)
+        const size  = pointer(thumbnail, EXIF_IMAGE_TAG.JPEGInterchangeFormatLength); // JPEGInterchangeFormatLength (バイト数)
 
         if(start !== null || size !== null){
             if(!size || start === null){
@@ -277,10 +277,12 @@ export function readExif(tiff){
             if(
                 !issues.has('overlapping TIFF ranges')
                 && size >= 4
+                // SOI (FF D8)
                 && tiff[start] === 0xff && tiff[start + 1] === 0xd8
+                // EOI (FF D9)
                 && tiff[end - 2] === 0xff && tiff[end - 1] === 0xd9
             ){
-                thumbnailJpeg = tiff.subarray(start, end);
+                thumbnailJpeg = { offset: start, length: size };
             }
         }
     }

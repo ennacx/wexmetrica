@@ -1,14 +1,19 @@
-﻿import test from 'node:test';
+﻿import './helpers/register-utils.js';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
-import { EXIF_TAG, IFD, IFD_TYPE, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif-constants.js';
-import { createExifDisplayModel, getExifThumbnail, inspectJpeg } from '../src/tools/jpeg-metadata/js/exif-inspector.js';
-import { decode } from '../src/tools/jpeg-metadata/js/exif-decoder.js';
-import { previewExifEntry } from '../src/tools/jpeg-metadata/js/exif-formatter.js';
-import { readExif } from '../src/tools/jpeg-metadata/js/exif-reader.js';
-import { cleanedFilename, cleanJpeg } from '../src/tools/jpeg-metadata/js/jpeg-cleaner.js';
-import { getOrientation } from '../src/tools/jpeg-metadata/js/exif-inspector.js';
+import { decode } from '../src/tools/jpeg-metadata/js/tiff/decoder.js';
+import { EXIF_TAG, IFD, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
+import { IFD_TYPE } from '../src/tools/jpeg-metadata/js/tiff/constants.js';
+import { readExif } from '../src/tools/jpeg-metadata/js/exif/reader.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
+import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
+
+// Load tool modules after the Node import-map hook is registered.
+const { createExifDisplayModel, getOrientation, inspectExif } =
+    await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
+const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
+const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {
     for(let orientation = 1; orientation <= 8; orientation++){
@@ -48,6 +53,74 @@ function jpeg(segments = [], progressive = false){
     return Buffer.concat([Buffer.from([255, 216]), jfif, ...segments, frame, scan,
         ...(progressive ? [scan] : []), Buffer.from([255, 217])]);
 }
+
+function mpfFixture(little, primarySegments = []){
+    const tiff = Buffer.alloc(70);
+    const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.length);
+    const u16 = (offset, value) => view.setUint16(offset, value, little);
+    const u32 = (offset, value) => view.setUint32(offset, value, little);
+    tiff.write(little ? 'II' : 'MM');
+    u16(2, 42);
+    u32(4, 8);
+    u16(8, 2);
+    u16(10, 0xb001);
+    u16(12, 4);
+    u32(14, 1);
+    u32(18, 2);
+    u16(22, 0xb002);
+    u16(24, 7);
+    u32(26, 32);
+    u32(30, 38);
+
+    const build = () => jpeg([...primarySegments, marker(0xe2, Buffer.concat([ascii('MPF\0'), tiff]))]);
+    const initial = build();
+    const base = parseJpeg(initial).segments.find(({ kind }) => kind === 'MPF').payload + 4;
+    const second = jpeg([], true);
+    const secondStart = initial.length + 3;
+    u32(38, 0xa0030000);
+    u32(42, initial.length);
+    u16(50, 2);
+    u32(54, 0x40010001);
+    u32(58, second.length);
+    u32(62, secondStart - base);
+    u16(66, 1);
+    return { bytes: () => Buffer.concat([build(), Buffer.alloc(3), second]), base, secondStart, second, u32 };
+}
+
+test('inspects MP Entry offsets and attributes in both byte orders without allowing cleanup', () => {
+    for(const little of [true, false]){
+        const { bytes, base, secondStart, second } = mpfFixture(little);
+        const input = bytes();
+        const parsed = parseJpeg(input);
+        const mpf = inspectMpf(input, parsed);
+        assert.equal(mpf.base, base);
+        assert.deepEqual(mpf.entries, [
+            { number: 1, type: 0x030000, format: 0, representative: true, dependentParent: true, dependentChild: false,
+                size: secondStart - 3, dataOffset: 0, dependencies: [2, 0], start: 0, end: secondStart - 3, issues: [] },
+            { number: 2, type: 0x010001, format: 0, representative: false, dependentParent: false, dependentChild: true,
+                size: second.length, dataOffset: secondStart - base, dependencies: [1, 0], start: secondStart,
+                end: input.length, issues: [] }
+        ]);
+        assert.throws(() => cleanJpeg(input, 'metadata'), /MPF.*data after EOI/);
+    }
+});
+
+test('distinguishes invalid MP Index payloads from invalid image ranges', () => {
+    const { bytes, u32 } = mpfFixture(true);
+    const inspectIndex = () => {
+        const input = bytes();
+        return inspectMpf(input, parseJpeg(input));
+    };
+    u32(62, 0xffffffff);
+    assert.match(inspectIndex().entries[1].issues.join(' '), /outside the file/);
+    u32(62, 0);
+    const overlapping = inspectIndex();
+    assert.ok(overlapping.entries.every(({ issues }) => issues.includes('Range overlaps another MP Entry')));
+    u32(30, 8);
+    assert.match(inspectIndex().error, /overlaps the MP Index IFD/);
+    u32(26, 16);
+    assert.match(inspectIndex().error, /byte count does not match/);
+});
 
 function exifFixture(little, { gps = true, extraTag = 0, orientation = 6, displayValues } = {}){
     const tiff = Buffer.alloc(displayValues ? 280 : 200);
@@ -99,7 +172,7 @@ function exifFixture(little, { gps = true, extraTag = 0, orientation = 6, displa
 }
 
 const app1 = (tiff) => marker(0xe1, Buffer.concat([ascii('Exif\0\0'), tiff]));
-const inspect = (bytes) => inspectJpeg(bytes, parseJpeg(bytes));
+const inspect = (bytes) => inspectExif(bytes, parseJpeg(bytes));
 const scanBytes = (bytes) => parseJpeg(bytes).scans.map(({ offset, end }) => Buffer.from(bytes.subarray(offset, end)));
 
 function exifWithInteroperability(little){
@@ -188,12 +261,14 @@ test('selects a bounded Exif JPEG thumbnail and ignores invalid or missing candi
     const outside = exifWithThumbnail(thumbnail);
     outside.writeUInt32LE(9999, 210);
     const invalidOnly = jpeg([app1(malformed), app1(outside)]);
-    assert.equal(getExifThumbnail(inspect(invalidOnly)), null);
+    assert.ok(inspect(invalidOnly).every(entry => !entry.thumbnail));
 
     const input = jpeg([app1(malformed), app1(exifWithThumbnail(thumbnail))]);
-    const candidate = getExifThumbnail(inspect(input));
-    assert.deepEqual(candidate, thumbnail);
-    assert.equal(candidate.buffer, input.buffer);
+    const { segment, thumbnail: candidate } = inspect(input)[1];
+    assert.deepEqual(candidate, {
+        source: 'exif', role: 'thumbnail', offset: segment.payload + 6 + 230, length: thumbnail.length
+    });
+    assert.deepEqual(input.subarray(candidate.offset, candidate.offset + candidate.length), thumbnail);
 });
 
 test('maps standard shooting tags by directory and type and preserves unknown numeric values', () => {
@@ -239,7 +314,9 @@ test('marks rounded exposure times as approximate and leaves exact exposure time
     const cases = [
         { numerator: 19999992, denominator: 1000000000, expected: `≈ 1/${number.format(50)} s` },
         { numerator: 1234, denominator: 1000, expected: `≈ ${number.format(1.23)} s` },
-        { numerator: 1, denominator: 50, expected: `1/${number.format(50)} s` }
+        { numerator: 1, denominator: 50, expected: `1/${number.format(50)} s` },
+        { numerator: 1, denominator: 125, expected: `1/${number.format(125)} s` },
+        { numerator: 1, denominator: 2, expected: `${number.format(0.5)} s` }
     ];
 
     for(const little of [true, false]){
@@ -490,7 +567,6 @@ test('reports every TIFF range overlapped by one value and refuses location-only
 });
 
 test('UI keeps hostile text literal, downloads a verified Blob, and ignores stale file reads', async () => {
-    await import('./helpers/register-utils.js');
     const { readFileSync } = await import('node:fs');
     const template = readFileSync('src/tools/jpeg-metadata/index.njk', 'utf8');
     class Element {
@@ -581,6 +657,14 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('issues').hidden, false);
         assert.match(get('issue-list').children[0].textContent, /Cleanup unavailable.*MPF/);
         assert.match(get('issue-list').children[1].textContent, /unreferenced TIFF data at TIFF offset 192 \(8 B\)/);
+        assert.match(get('issue-list').children[2].textContent, /Invalid MPF TIFF header/);
+        assert.equal(get('clean').disabled, true);
+
+        file.files = [new File([mpfFixture(false).bytes()], 'multi-image.jpg')];
+        await file.fire('change');
+        assert.equal(get('mpf').hidden, false);
+        assert.match(get('mpf-summary').textContent, /2 indexed image/);
+        assert.match(get('mpf-rows').children[1].children[1].textContent, /Large thumbnail/);
         assert.equal(get('clean').disabled, true);
 
         const delayed = Promise.withResolvers();
@@ -595,12 +679,29 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         await old;
         assert.equal(get('file-info').children[1].textContent, 'new.jpg');
         assert.equal(get('issues').hidden, true);
+        assert.equal(get('mpf').hidden, true);
+        assert.deepEqual(get('mpf-rows').children, []);
         assert.deepEqual(get('issue-list').children, []);
         assert.match(get('exif-summary').textContent, /No Exif segments/);
         await get('clean').fire('click');
         assert.match(get('clean-status').textContent, /No matching metadata/);
 
         const embedded = jpeg();
+        const largerExif = jpeg([comment, comment]);
+        const mixed = mpfFixture(false, [app1(exifWithThumbnail(largerExif, 1))]);
+        const combined = new File([mixed.bytes()], 'both-thumbnails.jpg');
+        let reads = 0;
+        const arrayBuffer = combined.arrayBuffer.bind(combined);
+        combined.arrayBuffer = () => {
+            reads++;
+            return arrayBuffer();
+        };
+        file.files = [combined];
+        await file.fire('change');
+        assert.equal(reads, 1);
+        assert.equal(preview.alt, 'Embedded MPF thumbnail');
+        assert.deepEqual(Buffer.from(await blob.arrayBuffer()), mixed.second);
+
         for(let orientation = 2; orientation <= 8; orientation++){
             const oriented = jpeg([app1(exifWithThumbnail(embedded, orientation))]);
             file.files = [new File([oriented], 'oriented.jpg')];

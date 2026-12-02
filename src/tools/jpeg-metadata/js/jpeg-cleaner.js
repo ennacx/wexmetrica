@@ -2,9 +2,9 @@
  * JPEGのメタデータ削除、Exif GPS削除、出力検証を担当するライブラリ。
  */
 
-import { IFD, TIFF_TAG } from './exif-constants.js';
+import { IFD, EXIF_IMAGE_TAG } from './exif/constants.js';
 import { parseJpeg } from './jpeg-parser.js';
-import { inspectJpeg, readOrientation } from './exif-inspector.js';
+import { inspectExif, readOrientation } from './exif/inspector.js';
 import { rebuildWithoutGps } from './gps-cleaner.js';
 
 /**
@@ -32,7 +32,7 @@ const REMOVE_KINDS = new Set(['Exif', 'XMP', 'Extended XMP', 'Photoshop / IPTC',
 /**
  * Exif削除に伴う表示の向きへの影響を案内する。
  *
- * @param {import('./exif-inspector.js').ExifInspection[]} inspections - JPEG内のExif APP1ごとの読み取り結果。
+ * @param {import('./exif/exif-inspector.js').ExifInspection[]} inspections - JPEG内のExif APP1ごとの読み取り結果。
  * @returns {string} Orientationの削除やExifの解析結果に基づく注意文。注意がなければ空文字列。
  */
 export function orientationWarning(inspections){
@@ -41,7 +41,7 @@ export function orientationWarning(inspections){
     for(const { exif, error } of inspections){
         ambiguous ||= (error !== undefined || Boolean(exif?.issues.length));
 
-        const orientationEntry = exif?.directories.get(IFD.PRIMARY)?.get(TIFF_TAG.Orientation);
+        const orientationEntry = exif?.directories.get(IFD.PRIMARY)?.get(EXIF_IMAGE_TAG.Orientation);
 
         if(!orientationEntry){
             continue;
@@ -120,7 +120,7 @@ export function cleanJpeg(bytes, mode){
         throw new Error(`Cleanup is unavailable for this JPEG: ${before.restrictions.join(', ')}.`);
     }
 
-    const inspections = inspectJpeg(bytes, before);
+    const inspections = inspectExif(bytes, before);
     const changes     = [];
     const removed     = new Map();
 
@@ -216,7 +216,7 @@ export function cleanJpeg(bytes, mode){
     }
 
     if(mode === 'location'){
-        const [inspection] = inspectJpeg(result, after);
+        const [inspection] = inspectExif(result, after);
 
         if(outputMetadata.length !== 1 || !inspection?.exif || inspection.exif.directories.has(IFD.GPS)){
             throw new Error('Cleaned JPEG failed Exif GPS verification.');

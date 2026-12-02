@@ -1,10 +1,12 @@
 /** Exif表示用のタグ定義と項目固有のフォーマット。 */
 
+import { nearlyEqual } from '#utils/format.js';
 import {
-    IFD, IFD_TYPE,
-    EXIF_TAG, GPS_TAG, TIFF_TAG,
+    IFD,
+    EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG,
     FLASH_BITS
-} from './exif-constants.js';
+} from './constants.js';
+import { IFD_TYPE } from '../tiff/constants.js';
 
 /** 解像度の範囲 */
 const resolutionUnits = Object.freeze({
@@ -15,8 +17,8 @@ const resolutionUnits = Object.freeze({
 /** SHORT型を1要素持つタグの列挙値。 */
 const SHORT_VALUES = Object.freeze({
     [IFD.PRIMARY]: {
-        [TIFF_TAG.ResolutionUnit]: resolutionUnits,
-        [TIFF_TAG.Orientation]: {
+        [EXIF_IMAGE_TAG.ResolutionUnit]: resolutionUnits,
+        [EXIF_IMAGE_TAG.Orientation]: {
             1: 'Normal',
             2: 'Mirror horizontal',
             3: 'Rotate 180°',
@@ -28,11 +30,11 @@ const SHORT_VALUES = Object.freeze({
         },
     },
     [IFD.THUMBNAIL]: {
-        [TIFF_TAG.Compression]: {
+        [EXIF_IMAGE_TAG.Compression]: {
             1: 'Uncompressed',
             6: 'JPEG',
         },
-        [TIFF_TAG.ResolutionUnit]: resolutionUnits
+        [EXIF_IMAGE_TAG.ResolutionUnit]: resolutionUnits
     },
     [IFD.EXIF]: {
         [EXIF_TAG.ExposureProgram]: [
@@ -211,7 +213,7 @@ function formatFlash(value){
 /**
  * 焦点距離と、その両端での開放F値を表示する。
  *
- * @param {DecodedExifValue} decoded - 4要素のRATIONAL値をデコードした結果。
+ * @param {DecodedTiffValue} decoded - 4要素のRATIONAL値をデコードした結果。
  * @returns {string | undefined} 焦点距離と開放F値。両端の開放F値が未知（0/0）なら焦点距離のみ、片端だけ未知ならその値を `?` と表示する。不正な値は `undefined`。
  */
 function formatLensSpecification(decoded){
@@ -268,34 +270,25 @@ function formatExposureTime(value){
         return undefined;
     }
 
-    const isExact = (v) => {
-        const digits  = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
-        const rounded = Number(v.toFixed(digits));
+    const digits = exposureTimeFormat.resolvedOptions().maximumFractionDigits;
+    const useReciprocal = (value < 0.5);
 
-        return (Math.abs(rounded - v) <= Number.EPSILON * Math.abs(v) * 4);
-    };
+    const displayValue  = (useReciprocal) ? 1 / value : value;
+    const rounded       = Number(displayValue.toFixed(digits));
+    const approximation = (nearlyEqual(displayValue, rounded)) ? '' : '≈ ';
+    const numerator     = (useReciprocal) ? '1/' : '';
 
-    // 0.5秒以上ならそのまま
-    if(value >= 0.5){
-        const formattedValue = exposureTimeFormat.format(value);
-
-        return `${(isExact(value)) ? '' : '≈ '}${formattedValue} s`;
-    }
-
-    const reciprocal = 1 / value;
-    const formattedReciprocal = exposureTimeFormat.format(reciprocal);
-
-    return `${(isExact(reciprocal)) ? '' : '≈ '}1/${formattedReciprocal} s`;
+    return `${approximation}${numerator}${exposureTimeFormat.format(displayValue)} s`;
 }
 
-/** @typedef {import('./exif-decoder.js').DecodedExifValue} DecodedExifValue */
+/** @typedef {import('../tiff/tiff-decoder.js').DecodedTiffValue} DecodedTiffValue */
 
 /**
  * @typedef {object} ExifDefinition
  * @property {string} [label] - 主要項目やGPS欄に表示する名前。省略時は詳細一覧に表示する。
  * @property {number} [type] - formatを適用するTIFF型。
  * @property {number} [count] - formatを適用する要素数。省略時は要素数で制限しない。
- * @property {(value: DecodedExifValue) => string | undefined} [format] - undefinedを返すと汎用表示に切り替える。
+ * @property {(value: DecodedTiffValue) => string | undefined} [format] - undefinedを返すと汎用表示に切り替える。
  */
 
 /** @type {ExifDefinition['format']} */
@@ -357,26 +350,26 @@ export const EXIF_DEFINITIONS = Object.freeze({
     [IFD.PRIMARY]: {
         ...shortDefinitions(IFD.PRIMARY),
 
-        [TIFF_TAG.Make]: {
+        [EXIF_IMAGE_TAG.Make]: {
             label: 'Camera make',
         },
-        [TIFF_TAG.Model]: {
+        [EXIF_IMAGE_TAG.Model]: {
             label: 'Camera model',
         },
-        [TIFF_TAG.Orientation]: shortChoice(IFD.PRIMARY, TIFF_TAG.Orientation, 'Orientation'),
-        [TIFF_TAG.Software]: {
+        [EXIF_IMAGE_TAG.Orientation]: shortChoice(IFD.PRIMARY, EXIF_IMAGE_TAG.Orientation, 'Orientation'),
+        [EXIF_IMAGE_TAG.Software]: {
             label: 'Software',
         },
-        [TIFF_TAG.DateTime]: {
+        [EXIF_IMAGE_TAG.DateTime]: {
             label: 'DateTime',
             type: IFD_TYPE.ASCII,
             count: 20,
             format: date,
         },
-        [TIFF_TAG.Artist]: {
+        [EXIF_IMAGE_TAG.Artist]: {
             label: 'Artist',
         },
-        [TIFF_TAG.Copyright]: {
+        [EXIF_IMAGE_TAG.Copyright]: {
             label: 'Copyright'
         }
     },

@@ -28,6 +28,10 @@
         margin: 0 0 12px;
     }
 
+    details {
+        margin-top: 16px;
+    }
+
     input {
         &::file-selector-button {
             padding: 8px 12px;
