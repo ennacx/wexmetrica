@@ -51,7 +51,7 @@ import { readTiffHeader } from '../tiff/reader.js';
  * @property {Map<string, Map<number, ExifEntry>>} directories - IFD名ごとのエントリ。内側のキーはタグID。
  * @property {string[]} issues - 範囲の重複など、読み取れたがGPS削除時の再構築を妨げる問題。
  * @property {{issue: string, start: number, end: number}[]} issueRanges - 問題を検出したTIFF相対の範囲。開始位置を含み、終了位置を含まない。
- * @property {Uint8Array | null} thumbnail - IFD1の参照範囲とJPEGの開始・終了マーカーを確認した候補。入力とメモリを共有し、復号は行わない。候補がなければ `null`。
+ * @property {{offset: number, length: number} | null} thumbnail - JPEGの境界を確認したサムネイルのTIFF相対範囲。
  */
 
 /**
@@ -277,10 +277,12 @@ export function readExif(tiff){
             if(
                 !issues.has('overlapping TIFF ranges')
                 && size >= 4
+                // SOI (FF D8)
                 && tiff[start] === 0xff && tiff[start + 1] === 0xd8
+                // EOI (FF D9)
                 && tiff[end - 2] === 0xff && tiff[end - 1] === 0xd9
             ){
-                thumbnailJpeg = tiff.subarray(start, end);
+                thumbnailJpeg = { offset: start, length: size };
             }
         }
     }

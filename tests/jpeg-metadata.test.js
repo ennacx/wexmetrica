@@ -10,7 +10,7 @@ import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/
 import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
 
 // Load tool modules after the Node import-map hook is registered.
-const { createExifDisplayModel, getExifThumbnail, getOrientation, inspectJpeg } =
+const { createExifDisplayModel, getOrientation, inspectExif } =
     await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
 const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
 const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
@@ -54,7 +54,7 @@ function jpeg(segments = [], progressive = false){
         ...(progressive ? [scan] : []), Buffer.from([255, 217])]);
 }
 
-function mpfFixture(little){
+function mpfFixture(little, primarySegments = []){
     const tiff = Buffer.alloc(70);
     const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.length);
     const u16 = (offset, value) => view.setUint16(offset, value, little);
@@ -72,7 +72,7 @@ function mpfFixture(little){
     u32(26, 32);
     u32(30, 38);
 
-    const build = () => jpeg([marker(0xe2, Buffer.concat([ascii('MPF\0'), tiff]))]);
+    const build = () => jpeg([...primarySegments, marker(0xe2, Buffer.concat([ascii('MPF\0'), tiff]))]);
     const initial = build();
     const base = parseJpeg(initial).segments.find(({ kind }) => kind === 'MPF').payload + 4;
     const second = jpeg([], true);
@@ -172,7 +172,7 @@ function exifFixture(little, { gps = true, extraTag = 0, orientation = 6, displa
 }
 
 const app1 = (tiff) => marker(0xe1, Buffer.concat([ascii('Exif\0\0'), tiff]));
-const inspect = (bytes) => inspectJpeg(bytes, parseJpeg(bytes));
+const inspect = (bytes) => inspectExif(bytes, parseJpeg(bytes));
 const scanBytes = (bytes) => parseJpeg(bytes).scans.map(({ offset, end }) => Buffer.from(bytes.subarray(offset, end)));
 
 function exifWithInteroperability(little){
@@ -261,12 +261,14 @@ test('selects a bounded Exif JPEG thumbnail and ignores invalid or missing candi
     const outside = exifWithThumbnail(thumbnail);
     outside.writeUInt32LE(9999, 210);
     const invalidOnly = jpeg([app1(malformed), app1(outside)]);
-    assert.equal(getExifThumbnail(inspect(invalidOnly)), null);
+    assert.ok(inspect(invalidOnly).every(entry => !entry.thumbnail));
 
     const input = jpeg([app1(malformed), app1(exifWithThumbnail(thumbnail))]);
-    const candidate = getExifThumbnail(inspect(input));
-    assert.deepEqual(candidate, thumbnail);
-    assert.equal(candidate.buffer, input.buffer);
+    const { segment, thumbnail: candidate } = inspect(input)[1];
+    assert.deepEqual(candidate, {
+        source: 'exif', role: 'thumbnail', offset: segment.payload + 6 + 230, length: thumbnail.length
+    });
+    assert.deepEqual(input.subarray(candidate.offset, candidate.offset + candidate.length), thumbnail);
 });
 
 test('maps standard shooting tags by directory and type and preserves unknown numeric values', () => {
@@ -685,6 +687,21 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.match(get('clean-status').textContent, /No matching metadata/);
 
         const embedded = jpeg();
+        const largerExif = jpeg([comment, comment]);
+        const mixed = mpfFixture(false, [app1(exifWithThumbnail(largerExif, 1))]);
+        const combined = new File([mixed.bytes()], 'both-thumbnails.jpg');
+        let reads = 0;
+        const arrayBuffer = combined.arrayBuffer.bind(combined);
+        combined.arrayBuffer = () => {
+            reads++;
+            return arrayBuffer();
+        };
+        file.files = [combined];
+        await file.fire('change');
+        assert.equal(reads, 1);
+        assert.equal(preview.alt, 'Embedded MPF thumbnail');
+        assert.deepEqual(Buffer.from(await blob.arrayBuffer()), mixed.second);
+
         for(let orientation = 2; orientation <= 8; orientation++){
             const oriented = jpeg([app1(exifWithThumbnail(embedded, orientation))]);
             file.files = [new File([oriented], 'oriented.jpg')];

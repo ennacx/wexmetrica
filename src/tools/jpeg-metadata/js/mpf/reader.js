@@ -98,8 +98,12 @@ export function readMpf(tiff){
     }
 
     return Array.from({ length: images.value }, (_, index) => {
-        const offset     = index * MP_ENTRY_BYTES + listStart;
-        const attributes = view.getUint32(offset, little);
+        const offset       = index * MP_ENTRY_BYTES + listStart;
+        const attributes   = view.getUint32(offset, little);
+        const size         = view.getUint32(offset + 4, little);
+        const dataOffset   = view.getUint32(offset + 8, little);
+        const dependencies = [view.getUint16(offset + 12, little), view.getUint16(offset + 14, little)];
+        const type         = attributes & 0xffffff;
 
         /**
          * 属性フィールドは bit 31が親、30が子、29が代表画像、28–27が予約、26–24が画像形式、23–0がMP Type Code。
@@ -108,14 +112,14 @@ export function readMpf(tiff){
          */
         return {
             number:          index + 1,
-            type:            attributes & 0xffffff,
+            type,
             format:          (attributes >>> 24) & 0b111,
             representative:  Boolean(attributes & 0x20000000),
             dependentParent: Boolean(attributes & 0x80000000),
             dependentChild:  Boolean(attributes & 0x40000000),
-            size:            view.getUint32(offset + 4, little),
-            dataOffset:      view.getUint32(offset + 8, little),
-            dependencies:    [view.getUint16(offset + 12, little), view.getUint16(offset + 14, little)]
+            size,
+            dataOffset,
+            dependencies,
         };
     });
 }

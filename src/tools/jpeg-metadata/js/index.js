@@ -4,10 +4,11 @@ import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
 import { previewExifEntry } from './exif/formatter.js';
-import { createExifDisplayModel, inspectJpeg, getExifThumbnail, getOrientation, readOrientation } from './exif/inspector.js';
+import { createExifDisplayModel, inspectExif, getOrientation, readOrientation } from './exif/inspector.js';
 import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
 import { inspectMpf } from './mpf/inspector.js';
 import { MP_TYPE_NAMES } from './mpf/definitions.js';
+import { collectImageReferences } from './images.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
@@ -55,15 +56,16 @@ function clearPreview(){
 }
 
 /**
- * 向きが通常と確認できる場合だけExifサムネイルを使い、それ以外は元JPEGを表示する。
+ * 向きが通常と確認できる場合だけ埋め込みサムネイルを試し、最後に元JPEGを使う。
  * 元JPEGのOrientationはブラウザーに適用させ、CSSでの二重回転を避ける。
  *
  * @param {File} file - 選択したJPEG。
- * @param {import('./exif/exif-inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
+ * @param {import('./exif/inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
+ * @param {import('./images.js').ImageReference[]} images - サイズ順の画像参照。
  * @param {number} current - 選択時のリビジョン。
  * @returns {Promise<void>}
  */
-async function showPreview(file, inspections, current){
+async function showPreview(file, inspections, images, current){
     const normal = inspections.every(({ exif, error }) => (
         !error
         && exif
@@ -73,13 +75,13 @@ async function showPreview(file, inspections, current){
         ))
     ));
 
-    const thumbnail = (normal) ? getExifThumbnail(inspections) : null;
+    const candidates = (normal) ? [...images, null] : [null];
 
-    for(const embedded of ((thumbnail) ? [true, false] : [false])){
+    for(const image of candidates){
         try{
-            const jpeg = (embedded)
-                ? new Blob([thumbnail], { type: 'image/jpeg' })
-                : file.slice(0, file.size, 'image/jpeg');
+            const start = image?.offset ?? 0;
+            const end   = start + (image?.length ?? file.size);
+            const jpeg  = file.slice(start, end, 'image/jpeg');
 
             previewUrl = document.defaultView.URL.createObjectURL(jpeg);
             preview.src = previewUrl;
@@ -87,7 +89,10 @@ async function showPreview(file, inspections, current){
             await preview.decode();
 
             if(revision === current){
-                preview.alt    = (embedded) ? 'Embedded Exif thumbnail' : 'Preview of the selected JPEG';
+                preview.alt = (image)
+                    ? `Embedded ${image.source === 'exif' ? 'Exif' : 'MPF'} thumbnail`
+                    : 'Preview of the selected JPEG';
+
                 preview.hidden = false;
             }
 
@@ -442,11 +447,12 @@ fileInput.addEventListener('change', async () => {
     }
 
     try{
-        const jpeg        = parseJpeg(bytes);
-        const inspections = inspectJpeg(bytes, jpeg);
+        const jpeg            = parseJpeg(bytes);
+        const exifInspections = inspectExif(bytes, jpeg);
+        const mpfInspections  = inspectMpf(bytes, jpeg);
 
         const { width, height } = jpeg;
-        const display = getDisplayDimensions(width, height, getOrientation(inspections));
+        const display = getDisplayDimensions(width, height, getOrientation(exifInspections));
 
         const dimensions = (w, h) => `${w} × ${h} px (${formatAspectRatio(w, h)})`;
 
@@ -457,23 +463,26 @@ fileInput.addEventListener('change', async () => {
             ...((display.width !== width || display.height !== height) ?
                 [['Stored dimensions', dimensions(width, height)]] : []),
         ]);
-        renderInspection(jpeg, inspections, inspectMpf(bytes, jpeg));
+
+        renderInspection(jpeg, exifInspections, mpfInspections);
 
         input = {
             bytes,
             name: file.name,
-            orientation: orientationWarning(inspections),
+            orientation: orientationWarning(exifInspections),
         };
 
         updateOrientation();
 
-        fileStatus.textContent = (jpeg.restrictions.length) ?
-            'JPEG markers inspected. See Issues for cleanup restrictions.' :
-            'JPEG marker structure inspected.';
+        fileStatus.textContent = (jpeg.restrictions.length)
+            ? 'JPEG markers inspected. See Issues for cleanup restrictions.'
+            : 'JPEG marker structure inspected.';
 
         options.disabled = cleanButton.disabled = Boolean(jpeg.restrictions.length);
 
-        void showPreview(file, inspections, current);
+        const images = collectImageReferences(exifInspections, mpfInspections);
+
+        void showPreview(file, exifInspections, images, current);
     } catch(e){
         fileStatus.textContent = `JPEG inspection failed. ${e.message}`;
     }

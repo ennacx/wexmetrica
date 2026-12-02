@@ -4,7 +4,7 @@
 
 import { IFD, EXIF_IMAGE_TAG } from './exif/constants.js';
 import { parseJpeg } from './jpeg-parser.js';
-import { inspectJpeg, readOrientation } from './exif/inspector.js';
+import { inspectExif, readOrientation } from './exif/inspector.js';
 import { rebuildWithoutGps } from './gps-cleaner.js';
 
 /**
@@ -120,7 +120,7 @@ export function cleanJpeg(bytes, mode){
         throw new Error(`Cleanup is unavailable for this JPEG: ${before.restrictions.join(', ')}.`);
     }
 
-    const inspections = inspectJpeg(bytes, before);
+    const inspections = inspectExif(bytes, before);
     const changes     = [];
     const removed     = new Map();
 
@@ -216,7 +216,7 @@ export function cleanJpeg(bytes, mode){
     }
 
     if(mode === 'location'){
-        const [inspection] = inspectJpeg(result, after);
+        const [inspection] = inspectExif(result, after);
 
         if(outputMetadata.length !== 1 || !inspection?.exif || inspection.exif.directories.has(IFD.GPS)){
             throw new Error('Cleaned JPEG failed Exif GPS verification.');
