@@ -1,6 +1,6 @@
 {
     "name": "wexmetrica",
-    "version": "0.8.0",
+    "version": "1.0.0",
     "private": true,
     "description": "Lightweight, privacy-friendly web utilities for developers.",
     "license": "MIT",

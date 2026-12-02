@@ -1,6 +1,6 @@
 ﻿# JPEG Metadata Inspector
 
-Inspect the marker structure and Exif metadata of one JPEG, then prepare a cleaned copy. The tool is in development.
+Inspect JPEG markers, Exif metadata, and MPF image entries. For supported JPEGs, prepare a cleaned copy without re-encoding the image.
 
 ## Open the tool
 
@@ -46,4 +46,4 @@ Display dimensions use the first valid main-image Exif Orientation (1–8), defa
 
 ## Roadmap
 
-Phase 2 will consider editing a limited set of Exif tags with validated values and an explicit change summary.
+Future work includes inspecting and downloading embedded images individually, including gain maps stored as JPEG images, and exporting a cleaned primary image from supported MPF files while preserving Orientation. Editing a limited set of Exif tags remains a separate consideration.
