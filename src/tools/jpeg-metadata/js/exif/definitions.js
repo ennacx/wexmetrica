@@ -2,10 +2,11 @@
 
 import { nearlyEqual } from '#utils/format.js';
 import {
-    IFD, IFD_TYPE,
+    IFD,
     EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG,
     FLASH_BITS
 } from './constants.js';
+import { IFD_TYPE } from '../tiff/constants.js';
 
 /** 解像度の範囲 */
 const resolutionUnits = Object.freeze({

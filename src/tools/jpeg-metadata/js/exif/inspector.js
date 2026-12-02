@@ -2,8 +2,9 @@
  * JPEGのExif APP1を読み取り、Inspectの表示モデルを組み立てる。
  */
 
+import { IFD_TYPE } from '../tiff/constants.js';
 import { decode as tiffDecode } from '../tiff/decoder.js';
-import { IFD, IFD_TYPE, EXIF_IMAGE_TAG } from './constants.js';
+import { IFD, EXIF_IMAGE_TAG } from './constants.js';
 import { EXIF_DEFINITIONS } from './definitions.js';
 import { readExif } from './reader.js';
 import { formatExifEntry } from './formatter.js';

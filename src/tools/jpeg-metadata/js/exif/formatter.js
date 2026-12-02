@@ -1,7 +1,9 @@
-/** デコード済みのExif値をタグ定義または汎用形式で表示する。 */
+/**
+ * デコード済みのExif値をタグ定義または汎用形式で表示する。
+ */
 
 import { decode as tiffDecode } from '../tiff/decoder.js';
-import { TYPE_NAMES } from './constants.js';
+import { TYPE_NAMES } from '../tiff/constants.js';
 import { EXIF_DEFINITIONS } from './definitions.js';
 
 const BINARY_PREVIEW_BYTES = 32;

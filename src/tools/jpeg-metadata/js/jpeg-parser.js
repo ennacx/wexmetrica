@@ -44,7 +44,7 @@ export const MAX_FILE_MEGABYTE = 32;
 export const MAX_FILE_BYTES = MAX_FILE_MEGABYTE * 1024 * 1024;
 
 /** SOIとEOIを含むマーカーの処理件数の上限。EOI後の付加データは件数に含めない。 */
-const MAX_SEGMENTS  = 2048;
+const MAX_SEGMENTS = 2048;
 
 /**
  * フレーム開始（SOF）マーカーの第2バイト。`0xC0` はベースラインDCT、`0xC2` はプログレッシブDCT。
@@ -303,7 +303,7 @@ export function parseJpeg(bytes){
         if(FRAME_MARKERS.has(marker)){
             const components = bytes[payload + 5];
 
-            if(length < 8 || !components || length !== 8 + 3 * components){
+            if(length < 8 || !components || length !== components * 3 + 8){
                 throw new Error('Invalid JPEG frame header.');
             }
 
@@ -321,7 +321,7 @@ export function parseJpeg(bytes){
             const ids = new Set();
 
             for(let i = 0; i < components; i++){
-                ids.add(bytes[payload + 6 + i * 3]);
+                ids.add(bytes[i * 3 + payload + 6]);
             }
 
             if(ids.size !== components){
@@ -363,7 +363,7 @@ export function parseJpeg(bytes){
             const ids = new Set();
 
             for(let i = 0; i < components; i++){
-                const id = bytes[payload + 1 + i * 2];
+                const id = bytes[i * 2 + payload + 1];
 
                 if(!frame.ids.has(id) || ids.has(id)){
                     throw new Error('Invalid JPEG scan component.');
