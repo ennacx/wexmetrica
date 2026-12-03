@@ -84,7 +84,7 @@ async function showPreview(file, bytes, inspections, images, primaryOrientation,
 
             if(revision === current){
                 preview.alt = (image)
-                    ? `Embedded ${image.source === 'exif' ? 'Exif' : 'MPF'} thumbnail`
+                    ? `Embedded ${(image.source === 'exif') ? 'Exif' : 'MPF'} thumbnail`
                     : 'Preview of the selected JPEG';
 
                 preview.hidden = false;
