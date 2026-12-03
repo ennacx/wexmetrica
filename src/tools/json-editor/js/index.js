@@ -85,13 +85,15 @@ function showValidation(result){
     indentSelect.disabled = (mode === 'tree' || (viewing && result.state !== 'valid'));
 
     formatHelp.hidden = (result.state !== 'invalid');
-    formatHelp.textContent = (result.state === 'invalid') ?
-        (mode === 'tree' ?
-            'Tree requires valid JSON. Fix the syntax errors in Edit. Your display settings are kept.' : (viewing) ?
-            'Showing the original text. Fix the syntax errors in Edit to use formatting, sorting, and Indent. Your display settings are kept.' :
-            'Formatting and sorting are unavailable until the syntax errors are fixed. You can still edit the JSON and adjust Indent.'
-        ) :
-        '';
+    formatHelp.textContent = (result.state === 'invalid')
+        ? ((mode === 'tree')
+            ? 'Tree requires valid JSON. Fix the syntax errors in Edit. Your display settings are kept.'
+            : ((viewing)
+                ? 'Showing the original text. Fix the syntax errors in Edit to use formatting, sorting, and Indent. Your display settings are kept.'
+                : 'Formatting and sorting are unavailable until the syntax errors are fixed. You can still edit the JSON and adjust Indent.'
+            )
+        )
+        : '';
 }
 
 function validate(){
@@ -125,9 +127,9 @@ function renderSource(){
 
         const token = document.createElement('span');
         const text = match[0];
-        const kind = (text.startsWith('"')) ?
-            ((source[match.index + text.length] === ':') ? 'key' : 'string') :
-            ((/^-?\d/.test(text)) ? 'number' : 'literal');
+        const kind = (text.startsWith('"'))
+            ? ((source[match.index + text.length] === ':') ? 'key' : 'string')
+            : ((/^-?\d/.test(text)) ? 'number' : 'literal');
 
         token.className = `json-token-${kind}`;
         token.textContent = text;
@@ -192,10 +194,11 @@ function setMode(nextMode){
 
     setAction('');
 
-    get('mode-help').textContent = mode === 'tree' ?
-        'Tree: read-only source structure. Expand nodes with Enter or Space. Copy, Save, and statistics use the source; display settings are kept.' : (view) ?
-        'View: saved display settings apply to valid JSON. Validation uses the source. Copy and Save use the displayed text.' :
-        'Edit: operations, validation, Copy, and Save use the source.';
+    get('mode-help').textContent = (mode === 'tree')
+        ? 'Tree: read-only source structure. Expand nodes with Enter or Space. Copy, Save, and statistics use the source; display settings are kept.'
+        : (view)
+            ? 'View: saved display settings apply to valid JSON. Validation uses the source. Copy and Save use the displayed text.'
+            : 'Edit: operations, validation, Copy, and Save use the source.';
 
     for(const [button, action] of [[copyButton, 'Copy'], [downloadButton, 'Save']]){
         const label = `${action} ${view ? 'displayed JSON' : 'source'}`;
@@ -233,9 +236,12 @@ input.addEventListener('beforeinput', (event) => {
         return;
     }
 
-    const inserted = (['insertLineBreak', 'insertParagraph'].includes(event.inputType)) ?
-        '\n' :
-        ((event.inputType === 'insertText') ? event.data : null);
+    const inserted = (['insertLineBreak', 'insertParagraph'].includes(event.inputType))
+        ? '\n'
+        : ((event.inputType === 'insertText')
+            ? event.data
+            : null
+        );
     const edit = planJsonInput(input.value, input.selectionStart, input.selectionEnd, inserted, editorDocument.editIndent);
 
     if(!edit){
@@ -520,9 +526,10 @@ downloadButton.addEventListener('click', () => {
 
         const result = validate();
 
-        setAction((result.state === 'valid') ?
-            'Download requested.' :
-            'Download requested. The text is not valid JSON.');
+        setAction((result.state === 'valid')
+            ? 'Download requested.'
+            : 'Download requested. The text is not valid JSON.'
+        );
     } catch(e){
         setAction('Could not download. Copy the text to save it manually.');
     }

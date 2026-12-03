@@ -244,9 +244,9 @@ function formatLensSpecification(decoded){
         return undefined;
     }
 
-    const focalLength = (min === max) ?
-        focalLengthFormat.format(min) :
-        `${focalLengthFormat.format(min)}–${focalLengthFormat.format(max)}`;
+    const focalLength = (min === max)
+        ? focalLengthFormat.format(min)
+        : `${focalLengthFormat.format(min)}–${focalLengthFormat.format(max)}`;
 
     if(wide === null && tele === null){
         return `${focalLength} mm`;
@@ -309,9 +309,9 @@ function shortChoice(source, tag, label){
         label,
         type: IFD_TYPE.SHORT,
         count: 1,
-        format: (value) => (value.kind === 'numeric' && typeof value.values[0] === 'number') ?
-            choices[value.values[0]] :
-            undefined,
+        format: (value) => (value.kind === 'numeric' && typeof value.values[0] === 'number')
+            ? choices[value.values[0]]
+            : undefined,
     };
 }
 
@@ -335,9 +335,9 @@ function formatQuotient(format){
     return (value) => {
         const fraction = (value.kind === 'numeric') ? value.values[0] : undefined;
 
-        return (fraction && typeof fraction === 'object' && fraction.denominator) ?
-            format(fraction.numerator / fraction.denominator) :
-            undefined;
+        return (fraction && typeof fraction === 'object' && fraction.denominator)
+            ? format(fraction.numerator / fraction.denominator)
+            : undefined;
     };
 }
 
@@ -437,9 +437,12 @@ export const EXIF_DEFINITIONS = Object.freeze({
             format: (value) => {
                 const length = (value.kind === 'numeric') ? value.values[0] : undefined;
 
-                return (typeof length === 'number') ?
-                    (length ? `${focalLengthFormat.format(length)} mm` : 'Unknown') :
-                    undefined;
+                return (typeof length === 'number')
+                    ? ((length)
+                        ? `${focalLengthFormat.format(length)} mm`
+                        : 'Unknown'
+                    )
+                    : undefined;
             },
         },
         [EXIF_TAG.LensSpecification]: {

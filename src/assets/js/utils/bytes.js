@@ -102,8 +102,8 @@ export class Bytes {
      */
     static #asBytes(value){
         // ArrayBufferViewは参照範囲だけを生のバイト列として扱う
-        return (ArrayBuffer.isView(value)) ?
-            new Uint8Array(value.buffer, value.byteOffset, value.byteLength) :
-            new Uint8Array(value);
+        return (ArrayBuffer.isView(value))
+            ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+            : new Uint8Array(value);
     }
 }

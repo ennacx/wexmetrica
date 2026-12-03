@@ -12,10 +12,17 @@ import { collectImageReferences, createThumbnailPreview } from './images.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
-const inspectRanks = new Map(INSPECT_ORDER.map(([source, tag], rank) => [`${source}:${tag}`, rank]));
 
 const get = (id) => getById(`jpeg-${id}`, document);
 const node = (tag, value) => createElem(tag, value, document);
+
+/**
+ * enロケールで数値をフォーマットし、末尾に ' bytes' を付与する。
+ *
+ * @param {number} size - データサイズ
+ * @return {`${string} bytes`}
+ */
+const formatBytes = (size) => `${size.toLocaleString('en')} bytes`;
 
 const fileInput   = get('file');
 const fileStatus  = get('file-status');
@@ -36,7 +43,8 @@ const result      = get('result');
 const cleanStatus = get('clean-status');
 const orientation = get('orientation');
 
-const formatBytes = (size) => `${size.toLocaleString('en')} bytes`;
+// Inspectの表示順を格納するMap
+const inspectRanks = new Map(INSPECT_ORDER.map(([source, tag], rank) => [`${source}:${tag}`, rank]));
 
 let revision = 0;
 let input;
@@ -463,8 +471,11 @@ fileInput.addEventListener('change', async () => {
             ...details,
             ['Format', 'JPEG'],
             ['Display dimensions', dimensions(display.width, display.height)],
-            ...((display.width !== width || display.height !== height) ?
-                [['Stored dimensions', dimensions(width, height)]] : []),
+            ...(
+                (display.width !== width || display.height !== height)
+                    ? [['Stored dimensions', dimensions(width, height)]]
+                    : []
+            ),
         ]);
 
         renderInspection(jpeg, exifInspections, mpfInspections);
@@ -481,7 +492,10 @@ fileInput.addEventListener('change', async () => {
             ? 'JPEG markers inspected. See Issues for cleanup restrictions.'
             : 'JPEG marker structure inspected.';
 
-        options.disabled = cleanButton.disabled = Boolean(jpeg.restrictions.length);
+        const flag = Boolean(jpeg.restrictions.length);
+
+        options.disabled     = flag;
+        cleanButton.disabled = flag;
 
         const images = collectImageReferences(exifInspections, mpfInspections);
 

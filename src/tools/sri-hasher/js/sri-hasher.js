@@ -110,7 +110,7 @@ export function makeHtmlTag(source, sri, extension){
     const escapedSource = escapeAttribute(source);
     const attributes = `integrity="${escapeAttribute(sri)}" crossorigin="anonymous"`;
 
-    return (extension === 'js') ?
-        `<script src="${escapedSource}" ${attributes}></script>` :
-        `<link rel="stylesheet" href="${escapedSource}" ${attributes}>`;
+    return (extension === 'js')
+        ? `<script src="${escapedSource}" ${attributes}></script>`
+        : `<link rel="stylesheet" href="${escapedSource}" ${attributes}>`;
 }

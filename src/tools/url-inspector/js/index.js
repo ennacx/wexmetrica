@@ -9,7 +9,7 @@ const state = new UrlInspectorDocument();
 const get = (id) => getById(`url-${id}`, document);
 const node = (tag, value) => createElem(tag, value, document);
 
-const current = get('current');
+const current     = get('current');
 const rowsElement = get('query-rows');
 
 const componentInputs = Object.fromEntries(componentNames.map((name) => [name, get(name)]));
@@ -72,9 +72,9 @@ function render({ rows = true, components = true } = {}){
 
 function renderPathSegments(){
     const fragment = document.createDocumentFragment();
-    const segments = (state.lastValidUrl && hasHierarchicalPath(state.lastValidUrl)) ?
-        pathSegments(componentInputs.pathname.value) :
-        [];
+    const segments = (state.lastValidUrl && hasHierarchicalPath(state.lastValidUrl))
+        ? pathSegments(componentInputs.pathname.value)
+        : [];
 
     get('path-preview').hidden = (segments.length === 0);
 
@@ -188,9 +188,9 @@ function setCurrent(text, message = ''){
 }
 
 function focusRow(id, action){
-    const selector = (action) ?
-        `button[data-id="${id}"][data-action="${action}"]:not(:disabled)` :
-        `input[data-id="${id}"]`;
+    const selector = (action)
+        ? `button[data-id="${id}"][data-action="${action}"]:not(:disabled)`
+        : `input[data-id="${id}"]`;
 
     (rowsElement.querySelector(selector) ?? rowsElement.querySelector(`input[data-id="${id}"]`) ?? get('add')).focus();
 }

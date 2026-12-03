@@ -93,13 +93,13 @@ export function buildServiceWorker({ outputDirectory, results, passthrough, path
         urls.push(scope + relative.replace(/(^|\/)index\.html$/, '$1'));
     }
 
-    const code = (runMode === 'build') ?
-        template
+    const code = (runMode === 'build')
+        ? template
             .replace('__CACHE_PREFIX__', JSON.stringify(cachePrefix))
             .replace('__CACHE_NAME__', JSON.stringify(cachePrefix + hash.digest('hex').slice(0, 20)))
-            .replace('__PRECACHE_URLS__', JSON.stringify(urls, null, 4)) :
+            .replace('__PRECACHE_URLS__', JSON.stringify(urls, null, 4))
         // 本番環境から開発環境に切り替える際には古いローカルの production worker を置き換える
-        `self.addEventListener('install', () => self.skipWaiting());
+        : `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
     await Promise.all((await caches.keys()).filter((name) => name.startsWith(${JSON.stringify(cachePrefix)})).map((name) => caches.delete(name)));
     await self.clients.claim();
