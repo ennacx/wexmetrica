@@ -54,7 +54,7 @@ function jpeg(segments = [], progressive = false){
         ...(progressive ? [scan] : []), Buffer.from([255, 217])]);
 }
 
-function mpfFixture(little, primarySegments = []){
+function mpfFixture(little, primarySegments = [], second = jpeg([], true)){
     const tiff = Buffer.alloc(70);
     const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.length);
     const u16 = (offset, value) => view.setUint16(offset, value, little);
@@ -75,7 +75,6 @@ function mpfFixture(little, primarySegments = []){
     const build = () => jpeg([...primarySegments, marker(0xe2, Buffer.concat([ascii('MPF\0'), tiff]))]);
     const initial = build();
     const base = parseJpeg(initial).segments.find(({ kind }) => kind === 'MPF').payload + 4;
-    const second = jpeg([], true);
     const secondStart = initial.length + 3;
     u32(38, 0xa0030000);
     u32(42, initial.length);
@@ -702,12 +701,38 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(preview.alt, 'Embedded MPF thumbnail');
         assert.deepEqual(Buffer.from(await blob.arrayBuffer()), mixed.second);
 
+        async function assertOrientedPreview(source, orientation){
+            const bytes = Buffer.from(await blob.arrayBuffer());
+            const parsed = parseJpeg(bytes);
+            const exif = parsed.segments.find(({ kind }) => kind === 'Exif');
+            assert.equal(getOrientation(inspect(bytes)), orientation);
+            assert.deepEqual(Buffer.concat([bytes.subarray(0, exif.offset), bytes.subarray(exif.end)]), source);
+        }
+
+        for(let orientation = 2; orientation <= 8; orientation++){
+            const invalidThumbnail = exifWithThumbnail(Buffer.alloc(embedded.length), orientation);
+            const fallback = mpfFixture(false, [app1(invalidThumbnail)]);
+            file.files = [new File([fallback.bytes()], 'oriented-mpf.jpg')];
+            await file.fire('change');
+            assert.equal(preview.alt, 'Embedded MPF thumbnail');
+            await assertOrientedPreview(fallback.second, orientation);
+        }
+
+        for(const orientation of [1, 8]){
+            const second = jpeg([app1(exifFixture(true, { orientation }))], true);
+            const fallback = mpfFixture(false, [app1(exifFixture(true, { orientation: 6 }))], second);
+            file.files = [new File([fallback.bytes()], 'mpf-with-own-orientation.jpg')];
+            await file.fire('change');
+            assert.equal(preview.alt, 'Embedded MPF thumbnail');
+            assert.deepEqual(Buffer.from(await blob.arrayBuffer()), second);
+        }
+
         for(let orientation = 2; orientation <= 8; orientation++){
             const oriented = jpeg([app1(exifWithThumbnail(embedded, orientation))]);
             file.files = [new File([oriented], 'oriented.jpg')];
             await file.fire('change');
-            assert.equal(preview.alt, 'Preview of the selected JPEG');
-            assert.deepEqual(Buffer.from(await blob.arrayBuffer()), oriented);
+            assert.equal(preview.alt, 'Embedded Exif thumbnail');
+            await assertOrientedPreview(embedded, orientation);
         }
         const withThumbnail = jpeg([app1(exifWithThumbnail(embedded, 1))]);
         file.files = [new File([withThumbnail], 'embedded.jpg')];

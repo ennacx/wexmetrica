@@ -4,7 +4,7 @@
 
 import { IFD_TYPE } from '../tiff/constants.js';
 import { decode as tiffDecode } from '../tiff/decoder.js';
-import { IFD, EXIF_IMAGE_TAG } from './constants.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_ORIENTATION_TAG } from './constants.js';
 import { EXIF_DEFINITIONS } from './definitions.js';
 import { readExif } from './reader.js';
 import { formatExifEntry } from './formatter.js';
@@ -32,7 +32,11 @@ export function readOrientation(exif, directory = IFD.PRIMARY){
     const decoded = tiffDecode(entry, exif.little);
     const value = (decoded.kind === 'numeric') ? decoded.values[0] : undefined;
 
-    return (Number.isInteger(value) && value >= 1 && value <= 8)
+    return (
+        Number.isInteger(value)
+        && value >= EXIF_ORIENTATION_TAG.NORMAL
+        && value <= EXIF_ORIENTATION_TAG.ROTATE_270_CW
+    )
         ? value
         : undefined;
 }

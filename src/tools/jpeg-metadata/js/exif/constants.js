@@ -83,6 +83,17 @@ export const EXIF_TAG = Object.freeze({
     LensModel:                  0xa434
 });
 
+export const EXIF_ORIENTATION_TAG = Object.freeze({
+    NORMAL:          1,
+    FLIP_HORIZONTAL: 2,
+    ROTATE_180:      3,
+    FLIP_VERTICAL:   4,
+    TRANSPOSE:       5,
+    ROTATE_90_CW:    6,
+    TRANSVERSE:      7,
+    ROTATE_270_CW:   8,
+});
+
 export const GPS_TAG = Object.freeze({
     LatitudeRef:  1,
     Latitude:     2,
@@ -110,9 +121,9 @@ export const TAG_NAMES = Object.freeze({
 
 export const FLASH_BITS = Object.freeze({
     FIRED:           0x01,
-    RETURN_SHIFT:    1,
-    RESERVED_RETURN: 1,
-    MODE_SHIFT:      3,
+    RETURN_SHIFT:    0x01,
+    RESERVED_RETURN: 0x01,
+    MODE_SHIFT:      0x03,
     FIELD_MASK:      0x03,
     NO_FUNCTION:     0x20,
     RED_EYE:         0x40,

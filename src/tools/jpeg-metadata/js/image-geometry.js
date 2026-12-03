@@ -1,3 +1,5 @@
+import { EXIF_ORIENTATION_TAG } from './exif/constants.js';
+
 /** アスペクト比 */
 const ASPECT_RATIOS = Object.freeze([
     [1, 1],
@@ -63,15 +65,19 @@ export function getAspectRatio(width, height, tolerance = 0.01){
 
 /**
  * 保存寸法からOrientation適用後の表示寸法を返す。5〜8で幅と高さを交換する。
- * (1~4は回転要素を含まないOrientationであるため)
+ * (1~4は幅と高さを交換しない)
  *
  * @param {number} width - 幅
  * @param {number} height - 高さ
  * @param {number} [orientation=1] - Exif の Orientation
  * @returns {{width: number, height: number}}
  */
-export function getDisplayDimensions(width, height, orientation = 1){
-    return (Number.isInteger(orientation) && orientation >= 5 && orientation <= 8)
+export function getDisplayDimensions(width, height, orientation = EXIF_ORIENTATION_TAG.NORMAL){
+    return (
+        Number.isInteger(orientation)
+        && orientation >= EXIF_ORIENTATION_TAG.TRANSPOSE
+        && orientation <= EXIF_ORIENTATION_TAG.ROTATE_270_CW
+    )
         ? { width: height, height: width }
         : { width, height };
 }

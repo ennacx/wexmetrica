@@ -4,11 +4,11 @@ import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
 import { previewExifEntry } from './exif/formatter.js';
-import { createExifDisplayModel, inspectExif, getOrientation, readOrientation } from './exif/inspector.js';
+import { createExifDisplayModel, inspectExif, getOrientation } from './exif/inspector.js';
 import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
 import { inspectMpf } from './mpf/inspector.js';
 import { MP_TYPE_NAMES } from './mpf/definitions.js';
-import { collectImageReferences } from './images.js';
+import { collectImageReferences, createThumbnailPreview } from './images.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
@@ -51,39 +51,33 @@ function clearPreview(){
 
     if(previewUrl){
         document.defaultView.URL.revokeObjectURL(previewUrl);
+
         previewUrl = undefined;
     }
 }
 
 /**
- * 向きが通常と確認できる場合だけ埋め込みサムネイルを試し、最後に元JPEGを使う。
- * 元JPEGのOrientationはブラウザーに適用させ、CSSでの二重回転を避ける。
+ * 埋め込みサムネイルを試し、最後に元JPEGを使う。Orientationはブラウザーが適用する。
  *
  * @param {File} file - 選択したJPEG。
+ * @param {Uint8Array} bytes - 選択したJPEGの読み取り済みデータ。
  * @param {import('./exif/inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
  * @param {import('./images.js').ImageReference[]} images - サイズ順の画像参照。
+ * @param {number|undefined} primaryOrientation - 主画像の向き。
  * @param {number} current - 選択時のリビジョン。
  * @returns {Promise<void>}
  */
-async function showPreview(file, inspections, images, current){
-    const normal = inspections.every(({ exif, error }) => (
-        !error
-        && exif
-        && [IFD.PRIMARY, IFD.THUMBNAIL].every((directory) => (
-            !exif.directories.get(directory)?.has(EXIF_IMAGE_TAG.Orientation)
-            || readOrientation(exif, directory) === 1
-        ))
-    ));
-
-    const candidates = (normal) ? [...images, null] : [null];
-
-    for(const image of candidates){
+async function showPreview(file, bytes, inspections, images, primaryOrientation, current){
+    for(const image of [...images, null]){
         try{
-            const start = image?.offset ?? 0;
-            const end   = start + (image?.length ?? file.size);
-            const jpeg  = file.slice(start, end, 'image/jpeg');
+            const jpeg = (image)
+                // サムネイルイメージがあればそれを使用
+                ? createThumbnailPreview(file, bytes, image, inspections, primaryOrientation)
+                // 無ければ主画像を使用
+                : file.slice(0, file.size, 'image/jpeg');
 
             previewUrl = document.defaultView.URL.createObjectURL(jpeg);
+
             preview.src = previewUrl;
 
             await preview.decode();
@@ -96,6 +90,7 @@ async function showPreview(file, inspections, images, current){
                 preview.hidden = false;
             }
 
+            // 解決したのでループを抜けて終了する
             return;
         } catch(e){
             if(revision !== current){
@@ -450,9 +445,12 @@ fileInput.addEventListener('change', async () => {
         const jpeg            = parseJpeg(bytes);
         const exifInspections = inspectExif(bytes, jpeg);
         const mpfInspections  = inspectMpf(bytes, jpeg);
-
         const { width, height } = jpeg;
-        const display = getDisplayDimensions(width, height, getOrientation(exifInspections));
+
+        // 主画像の回転状態を取得
+        const primaryOrientation = getOrientation(exifInspections);
+
+        const display = getDisplayDimensions(width, height, primaryOrientation);
 
         const dimensions = (w, h) => `${w} × ${h} px (${formatAspectRatio(w, h)})`;
 
@@ -482,7 +480,7 @@ fileInput.addEventListener('change', async () => {
 
         const images = collectImageReferences(exifInspections, mpfInspections);
 
-        void showPreview(file, exifInspections, images, current);
+        void showPreview(file, bytes, exifInspections, images, primaryOrientation, current);
     } catch(e){
         fileStatus.textContent = `JPEG inspection failed. ${e.message}`;
     }
