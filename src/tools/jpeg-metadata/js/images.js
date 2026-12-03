@@ -1,6 +1,6 @@
 import { BIG_ENDIAN_BYTE_ORDER } from './tiff/constants.js';
 import { MPF_ENTRY_TAG } from './mpf/constants.js';
-import { IFD, EXIF_ORIENTATION_TAG } from './exif/constants.js';
+import { IFD, ORIENTATION_TAG } from './exif/constants.js';
 import { getOrientation, inspectExif, readOrientation } from './exif/inspector.js';
 import { parseJpeg } from './jpeg-parser.js';
 
@@ -64,10 +64,10 @@ export function createThumbnailPreview(file, bytes, image, inspections, primaryO
     const parent      = inspections.find(({ thumbnail }) => (thumbnail === image));
     const orientation = ((parent) ? readOrientation(parent.exif, IFD.THUMBNAIL) : undefined)
         ?? primaryOrientation
-        ?? EXIF_ORIENTATION_TAG.NORMAL;
+        ?? ORIENTATION_TAG.NORMAL;
 
     // 継承するOrientationがNormalなら、サムネイルJPEGをそのまま切り出す
-    if(orientation === EXIF_ORIENTATION_TAG.NORMAL){
+    if(orientation === ORIENTATION_TAG.NORMAL){
         return file.slice(offset, end, 'image/jpeg');
     }
 

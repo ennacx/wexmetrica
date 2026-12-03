@@ -3,7 +3,7 @@
 import { nearlyEqual } from '#utils/format.js';
 import {
     IFD,
-    EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG, EXIF_ORIENTATION_TAG,
+    EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG, ORIENTATION_TAG,
     FLASH_BITS
 } from './constants.js';
 import { IFD_TYPE } from '../tiff/constants.js';
@@ -19,14 +19,14 @@ const SHORT_VALUES = Object.freeze({
     [IFD.PRIMARY]: {
         [EXIF_IMAGE_TAG.ResolutionUnit]: resolutionUnits,
         [EXIF_IMAGE_TAG.Orientation]: {
-            [EXIF_ORIENTATION_TAG.NORMAL]:          'Normal',
-            [EXIF_ORIENTATION_TAG.FLIP_HORIZONTAL]: 'Mirror horizontal',
-            [EXIF_ORIENTATION_TAG.ROTATE_180]:      'Rotate 180°',
-            [EXIF_ORIENTATION_TAG.FLIP_VERTICAL]:   'Mirror vertical',
-            [EXIF_ORIENTATION_TAG.TRANSPOSE]:       'Transpose', // Mirror horizontal + Rotate 270° CW
-            [EXIF_ORIENTATION_TAG.ROTATE_90_CW]:    'Rotate 90° CW',
-            [EXIF_ORIENTATION_TAG.TRANSVERSE]:      'Transverse', // Mirror horizontal + Rotate 90° CW
-            [EXIF_ORIENTATION_TAG.ROTATE_270_CW]:   'Rotate 270° CW',
+            [ORIENTATION_TAG.NORMAL]:          'Normal',
+            [ORIENTATION_TAG.FLIP_HORIZONTAL]: 'Mirror horizontal',
+            [ORIENTATION_TAG.ROTATE_180]:      'Rotate 180°',
+            [ORIENTATION_TAG.FLIP_VERTICAL]:   'Mirror vertical',
+            [ORIENTATION_TAG.TRANSPOSE]:       'Transpose', // Mirror horizontal + Rotate 270° CW
+            [ORIENTATION_TAG.ROTATE_90_CW]:    'Rotate 90° CW',
+            [ORIENTATION_TAG.TRANSVERSE]:      'Transverse', // Mirror horizontal + Rotate 90° CW
+            [ORIENTATION_TAG.ROTATE_270_CW]:   'Rotate 270° CW',
         },
     },
     [IFD.THUMBNAIL]: {

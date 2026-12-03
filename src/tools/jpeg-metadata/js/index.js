@@ -1,6 +1,6 @@
 ﻿import { getById, createElem } from '#utils/dom.js';
 import { downloadBlob } from '#utils/download.js';
-import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, INSPECT_ORDER, TAG_NAMES } from './exif/constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
 import { previewExifEntry } from './exif/formatter.js';
@@ -12,6 +12,7 @@ import { collectImageReferences, createThumbnailPreview } from './images.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
+const inspectRanks = new Map(INSPECT_ORDER.map(([source, tag], rank) => [`${source}:${tag}`, rank]));
 
 const get = (id) => getById(`jpeg-${id}`, document);
 const node = (tag, value) => createElem(tag, value, document);
@@ -215,14 +216,15 @@ function renderInspection(jpeg, inspections, mpf){
         const display = createExifDisplayModel(exif);
 
         // 定義済みタグ
-        for(const { source, label, value } of display.fields){
+        for(const { source, tag, label, value } of display.fields){
             const target = (source === IFD.GPS) ? coordinates : fields;
 
-            if(target.length < LIST_VIEW_LIMIT){
+            if(target === fields || target.length < LIST_VIEW_LIMIT){
                 target.push({
                     label,
                     source,
                     value,
+                    rank: inspectRanks.get(`${source}:${tag}`) ?? INSPECT_ORDER.length,
                     marker: segment.name,
                     kind: segment.kind,
                     offset: segment.offset,
@@ -288,7 +290,10 @@ function renderInspection(jpeg, inspections, mpf){
 
     get('exif-summary').textContent = summary.join(' ');
 
-    inspectionFacts(get('exif-fields'), fields);
+    // Inspectsの行が `INSPECT_ORDER` の順になるようソート
+    fields.sort((a, b) => a.rank - b.rank);
+
+    inspectionFacts(get('exif-fields'), fields.slice(0, LIST_VIEW_LIMIT));
     inspectionFacts(get('gps-fields'), coordinates);
 
     gps.hidden = (!coordinates.length);

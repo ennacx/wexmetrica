@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
 import { decode } from '../src/tools/jpeg-metadata/js/tiff/decoder.js';
-import { EXIF_TAG, IFD, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
+import { EXIF_TAG, IFD, INSPECT_ORDER, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
 import { IFD_TYPE } from '../src/tools/jpeg-metadata/js/tiff/constants.js';
 import { readExif } from '../src/tools/jpeg-metadata/js/exif/reader.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
@@ -13,7 +13,18 @@ import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
 const { createExifDisplayModel, getOrientation, inspectExif } =
     await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
 const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
+const { EXIF_DEFINITIONS } = await import('../src/tools/jpeg-metadata/js/exif/definitions.js');
 const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
+
+test('Inspect order lists each labeled non-GPS tag exactly once', () => {
+    const fields = Object.entries(EXIF_DEFINITIONS)
+        .filter(([source]) => source !== IFD.GPS)
+        .flatMap(([source, definitions]) => Object.entries(definitions)
+            .filter(([, { label }]) => label)
+            .map(([tag]) => `${source}:${tag}`));
+
+    assert.deepEqual(INSPECT_ORDER.map(([source, tag]) => `${source}:${tag}`).sort(), fields.sort());
+});
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {
     for(let orientation = 1; orientation <= 8; orientation++){
@@ -684,6 +695,23 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.match(get('exif-summary').textContent, /No Exif segments/);
         await get('clean').fire('click');
         assert.match(get('clean-status').textContent, /No matching metadata/);
+
+        const reordered = exifFixture(true);
+        const makeEntry = Buffer.from(reordered.subarray(10, 22));
+        reordered.copy(reordered, 10, 22, 34);
+        makeEntry.copy(reordered, 22);
+        const orderedInput = jpeg([app1(reordered), app1(exifFixture(false))]);
+        file.files = [new File([orderedInput], 'inspect-order.jpg')];
+        await file.fire('change');
+        const terms = get('exif-fields').children.filter((_, index) => index % 2 === 0);
+        assert.deepEqual(terms.map((term) => term.children[0].textContent), [
+            'Camera make', 'Camera make', 'Exposure time', 'Exposure time', 'Orientation', 'Orientation'
+        ]);
+        const exifOffsets = parseJpeg(orderedInput).segments.filter(({ kind }) => kind === 'Exif')
+            .map(({ offset }) => `APP1 (Exif) offset: ${offset} bytes`);
+        assert.deepEqual(terms.map((term) => term.children[2].textContent), [
+            ...exifOffsets, ...exifOffsets, ...exifOffsets
+        ]);
 
         const embedded = jpeg();
         const largerExif = jpeg([comment, comment]);

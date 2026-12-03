@@ -1,4 +1,4 @@
-import { EXIF_ORIENTATION_TAG } from './exif/constants.js';
+import { ORIENTATION_TAG } from './exif/constants.js';
 
 /** アスペクト比 */
 const ASPECT_RATIOS = Object.freeze([
@@ -72,11 +72,11 @@ export function getAspectRatio(width, height, tolerance = 0.01){
  * @param {number} [orientation=1] - Exif の Orientation
  * @returns {{width: number, height: number}}
  */
-export function getDisplayDimensions(width, height, orientation = EXIF_ORIENTATION_TAG.NORMAL){
+export function getDisplayDimensions(width, height, orientation = ORIENTATION_TAG.NORMAL){
     return (
         Number.isInteger(orientation)
-        && orientation >= EXIF_ORIENTATION_TAG.TRANSPOSE
-        && orientation <= EXIF_ORIENTATION_TAG.ROTATE_270_CW
+        && orientation >= ORIENTATION_TAG.TRANSPOSE
+        && orientation <= ORIENTATION_TAG.ROTATE_270_CW
     )
         ? { width: height, height: width }
         : { width, height };
