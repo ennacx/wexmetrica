@@ -675,6 +675,16 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('mpf').hidden, false);
         assert.match(get('mpf-summary').textContent, /2 indexed image/);
         assert.match(get('mpf-rows').children[1].children[1].textContent, /Large thumbnail/);
+        assert.deepEqual(get('mpf-list').children.map((item) => item.children[0].textContent), [
+            'Image 1 (first)', 'Image 2'
+        ]);
+        const [mobileImage, tableImage] = [get('mpf-list'), get('mpf-rows')].map((list) => list.children[1]);
+        const mobileFacts = mobileImage.children[1].children.map((child) => child.textContent);
+        assert.deepEqual(mobileFacts.filter((_, index) => index % 2 === 0), [
+            'MP type', 'MP offset', 'File offset', 'Bytes', 'Dependencies', 'Details'
+        ]);
+        assert.deepEqual(mobileFacts.filter((_, index) => index % 2 === 1),
+            tableImage.children.slice(1).map((cell) => cell.textContent));
         assert.equal(get('clean').disabled, true);
 
         const delayed = Promise.withResolvers();
@@ -691,6 +701,7 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('issues').hidden, true);
         assert.equal(get('mpf').hidden, true);
         assert.deepEqual(get('mpf-rows').children, []);
+        assert.deepEqual(get('mpf-list').children, []);
         assert.deepEqual(get('issue-list').children, []);
         assert.match(get('exif-summary').textContent, /No Exif segments/);
         await get('clean').fire('click');

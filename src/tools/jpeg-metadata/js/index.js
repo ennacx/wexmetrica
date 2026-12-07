@@ -338,7 +338,10 @@ function renderInspection(jpeg, inspections, mpf){
 
         get('mpf-summary').textContent = summary.join(' ');
 
-        get('mpf-rows').replaceChildren(...displayed.map((entry) => {
+        const tableRows = [];
+        const mobileItems = [];
+
+        for(const entry of displayed){
             const type = `0x${entry.type.toString(16).padStart(6, '0')}`;
             const name = MP_TYPE_NAMES.get(entry.type);
 
@@ -350,22 +353,45 @@ function renderInspection(jpeg, inspections, mpf){
                 ...entry.issues
             ].filter(Boolean).join(' · ');
 
-            const row = node('tr');
+            const number = (entry.number === 1) ? '1 (first)' : String(entry.number);
+            const fields = [
+                ['MP type', name ?? type],
+                ['MP offset', String(entry.dataOffset)],
+                ['File offset', String(entry.start)],
+                ['Bytes', String(entry.size)],
+                ['Dependencies', entry.dependencies.filter(Boolean).join(', ') || '—'],
+                ['Details', details],
+            ];
 
-            for(const value of [
-                (entry.number === 1) ? '1 (first)' : String(entry.number),
-                (name) ? name : type,
-                String(entry.dataOffset),
-                String(entry.start),
-                String(entry.size),
-                entry.dependencies.filter(Boolean).join(', ') || '—',
-                details
-            ]){
-                row.append(node('td', value));
+            // PC用 (Table)
+            {
+                const row = node('tr');
+                row.append(node('td', number));
+
+                for(const [, value] of fields){
+                    row.append(node('td', value));
+                }
+
+                tableRows.push(row);
+
+                get('mpf-rows').replaceChildren(...tableRows);
             }
 
-            return row;
-        }));
+            // SP用 (List)
+            {
+                const item   = node('li');
+                const values = node('dl');
+
+                values.className = 'jpeg-facts';
+                facts(values, fields);
+
+                item.append(node('h3', `Image ${number}`), values);
+
+                mobileItems.push(item);
+
+                get('mpf-list').replaceChildren(...mobileItems);
+            }
+        }
 
         mpfDetails.hidden = false;
 
@@ -406,7 +432,13 @@ fileInput.addEventListener('change', async () => {
     mpfDetails.open = true;
     mpfDetails.hidden = true;
 
-    for(const id of ['file-info', 'issue-list', 'exif-summary', 'exif-fields', 'gps-fields', 'tag-list', 'segment-rows', 'mpf-summary', 'mpf-rows']){
+    for(const id of [
+        'file-info', 'issue-list',
+        'exif-summary', 'exif-fields',
+        'gps-fields',
+        'tag-list', 'segment-rows',
+        'mpf-summary', 'mpf-rows', 'mpf-list'
+    ]){
         get(id).replaceChildren();
     }
 

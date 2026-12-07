@@ -30,6 +30,8 @@ Expand **Other Exif tags** for additional fields, including standard tag names w
 
 ## MPF images
 
+On narrow screens, MPF images are shown as a list with labeled values for each image. On wider screens, a table makes it easier to compare images.
+
 The preview tries available Exif and MPF thumbnails in order of encoded byte size, starting with the smallest. It tries the next candidate if a thumbnail fails to decode and falls back to the original JPEG if none works. The browser applies each thumbnail's own valid Exif Orientation. If it has none, the preview uses the enclosing IFD1 Orientation for Exif thumbnails when available, then the first valid main-image Orientation. This fallback assumes the thumbnail shares the orientation of the enclosing image and affects only the preview.
 
 For files with a readable MP Index, **JPEG structure** shows up to 100 indexed images with their type, size, dependencies, and offsets. **MP offset** is the stored value, relative to the MP header for additional images. **File offset** is measured from the start of the file. The first image starts at file offset 0. **Issues** reports unreadable indexes and points to entries with range or dependency problems. JPEG range checks inspect SOI and EOI markers at the declared boundaries without decoding the additional images. MPF files can be inspected with cleanup disabled.
