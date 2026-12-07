@@ -3,7 +3,7 @@
 import { nearlyEqual } from '#utils/format.js';
 import {
     IFD,
-    EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG,
+    EXIF_TAG, GPS_TAG, EXIF_IMAGE_TAG, ORIENTATION_TAG,
     FLASH_BITS
 } from './constants.js';
 import { IFD_TYPE } from '../tiff/constants.js';
@@ -19,14 +19,14 @@ const SHORT_VALUES = Object.freeze({
     [IFD.PRIMARY]: {
         [EXIF_IMAGE_TAG.ResolutionUnit]: resolutionUnits,
         [EXIF_IMAGE_TAG.Orientation]: {
-            1: 'Normal',
-            2: 'Mirror horizontal',
-            3: 'Rotate 180°',
-            4: 'Mirror vertical',
-            5: 'Transpose', // Mirror horizontal + Rotate 270° CW
-            6: 'Rotate 90° CW',
-            7: 'Transverse', // Mirror horizontal + Rotate 90° CW
-            8: 'Rotate 270° CW',
+            [ORIENTATION_TAG.NORMAL]:          'Normal',
+            [ORIENTATION_TAG.FLIP_HORIZONTAL]: 'Mirror horizontal',
+            [ORIENTATION_TAG.ROTATE_180]:      'Rotate 180°',
+            [ORIENTATION_TAG.FLIP_VERTICAL]:   'Mirror vertical',
+            [ORIENTATION_TAG.TRANSPOSE]:       'Transpose', // Mirror horizontal + Rotate 270° CW
+            [ORIENTATION_TAG.ROTATE_90_CW]:    'Rotate 90° CW',
+            [ORIENTATION_TAG.TRANSVERSE]:      'Transverse', // Mirror horizontal + Rotate 90° CW
+            [ORIENTATION_TAG.ROTATE_270_CW]:   'Rotate 270° CW',
         },
     },
     [IFD.THUMBNAIL]: {
@@ -244,9 +244,9 @@ function formatLensSpecification(decoded){
         return undefined;
     }
 
-    const focalLength = (min === max) ?
-        focalLengthFormat.format(min) :
-        `${focalLengthFormat.format(min)}–${focalLengthFormat.format(max)}`;
+    const focalLength = (min === max)
+        ? focalLengthFormat.format(min)
+        : `${focalLengthFormat.format(min)}–${focalLengthFormat.format(max)}`;
 
     if(wide === null && tele === null){
         return `${focalLength} mm`;
@@ -309,9 +309,9 @@ function shortChoice(source, tag, label){
         label,
         type: IFD_TYPE.SHORT,
         count: 1,
-        format: (value) => (value.kind === 'numeric' && typeof value.values[0] === 'number') ?
-            choices[value.values[0]] :
-            undefined,
+        format: (value) => (value.kind === 'numeric' && typeof value.values[0] === 'number')
+            ? choices[value.values[0]]
+            : undefined,
     };
 }
 
@@ -335,9 +335,9 @@ function formatQuotient(format){
     return (value) => {
         const fraction = (value.kind === 'numeric') ? value.values[0] : undefined;
 
-        return (fraction && typeof fraction === 'object' && fraction.denominator) ?
-            format(fraction.numerator / fraction.denominator) :
-            undefined;
+        return (fraction && typeof fraction === 'object' && fraction.denominator)
+            ? format(fraction.numerator / fraction.denominator)
+            : undefined;
     };
 }
 
@@ -437,9 +437,12 @@ export const EXIF_DEFINITIONS = Object.freeze({
             format: (value) => {
                 const length = (value.kind === 'numeric') ? value.values[0] : undefined;
 
-                return (typeof length === 'number') ?
-                    (length ? `${focalLengthFormat.format(length)} mm` : 'Unknown') :
-                    undefined;
+                return (typeof length === 'number')
+                    ? ((length)
+                        ? `${focalLengthFormat.format(length)} mm`
+                        : 'Unknown'
+                    )
+                    : undefined;
             },
         },
         [EXIF_TAG.LensSpecification]: {

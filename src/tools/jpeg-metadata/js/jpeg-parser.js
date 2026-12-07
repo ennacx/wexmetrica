@@ -2,6 +2,8 @@
  * JPEGセグメント解析を担当するライブラリ
  */
 
+import { JPEG_SOI_MARKER, JPEG_EOI_MARKER } from './tiff/constants.js'
+
 /**
  * 入力の先頭を0とする半開区間。
  * 長さは `end - offset`。
@@ -43,11 +45,15 @@ export const MAX_FILE_MEGABYTE = 32;
 /** `parseJpeg()` が受け付ける入力サイズの上限（バイト）。 */
 export const MAX_FILE_BYTES = MAX_FILE_MEGABYTE * 1024 * 1024;
 
+const SOI_CODE = JPEG_SOI_MARKER & 0xff;
+const EOI_CODE = JPEG_EOI_MARKER & 0xff;
+
 /** SOIとEOIを含むマーカーの処理件数の上限。EOI後の付加データは件数に含めない。 */
 const MAX_SEGMENTS = 2048;
 
 /**
- * フレーム開始（SOF）マーカーの第2バイト。`0xC0` はベースラインDCT、`0xC2` はプログレッシブDCT。
+ * フレーム開始（SOF）マーカーの第2バイト。
+ * `0xC0` はベースラインDCT、`0xC2` はプログレッシブDCT。
  *
  * @type {Set<number>}
  * @see https://www.itu.int/rec/T-REC-T.81/en ITU-T T.81 Annex B.1.1 表 B.1
@@ -61,7 +67,7 @@ const FRAME_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0
  * @see https://www.itu.int/rec/T-REC-T.81/en ITU-T T.81 Annex B.1.1 表 B.1
  */
 const MARKERS = new Map([
-    [0xc4, 'DHT'], [0xcc, 'DAC'], [0xd8, 'SOI'], [0xd9, 'EOI'], [0xda, 'SOS'],
+    [0xc4, 'DHT'], [0xcc, 'DAC'], [SOI_CODE, 'SOI'], [EOI_CODE, 'EOI'], [0xda, 'SOS'],
     [0xdb, 'DQT'], [0xdc, 'DNL'], [0xdd, 'DRI'], [0xde, 'DHP'], [0xdf, 'EXP'], [0xfe, 'COM']
 ]);
 
@@ -71,7 +77,7 @@ const MARKERS = new Map([
  *
  * @type {Set<number>}
  */
-const WRITABLE_MARKERS = new Set([0xc0, 0xc2, 0xc4, 0xd9, 0xda, 0xdb, 0xdd, 0xfe]);
+const WRITABLE_MARKERS = new Set([0xc0, 0xc2, 0xc4, EOI_CODE, 0xda, 0xdb, 0xdd, 0xfe]);
 
 /**
  * バイト列の先頭をASCII識別子と照合する。
@@ -209,7 +215,8 @@ export function parseJpeg(bytes){
         throw new Error(`Choose a JPEG of ${MAX_FILE_MEGABYTE} MiB or less.`);
     }
 
-    if(bytes[0] !== 0xff || bytes[1] !== 0xd8){
+    const soi = bytes[0] << 8 | bytes[1];
+    if(soi !== JPEG_SOI_MARKER){
         throw new Error('The file does not start with a JPEG SOI marker.');
     }
 
@@ -245,7 +252,7 @@ export function parseJpeg(bytes){
         const marker = bytes[position++];
         const name   = markerName(marker);
 
-        if(marker === 0xd9){
+        if(marker === EOI_CODE){
             if(!frame || !scans.length){
                 throw new Error('JPEG frame or scan is missing.');
             }
@@ -270,7 +277,7 @@ export function parseJpeg(bytes){
             };
         }
 
-        if(!marker || marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7)){
+        if(!marker || marker === SOI_CODE || (marker >= 0xd0 && marker <= 0xd7)){
             throw new Error(`Unexpected JPEG marker at byte ${offset}.`);
         }
         if(marker === 0x01){

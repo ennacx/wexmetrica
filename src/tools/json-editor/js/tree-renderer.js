@@ -62,10 +62,11 @@ export function createTreeRenderer(container, document){
         renderedRevision = editor.revision;
 
         if(validation.state !== 'valid'){
-            container.append(element('p', 'json-tree-message', (validation.state === 'empty') ?
-                'Enter JSON in Edit to explore its tree.' :
-                'Unable to display tree. Please fix the JSON syntax errors in Edit.')
-            );
+            container.append(element('p', 'json-tree-message',
+                (validation.state === 'empty')
+                    ? 'Enter JSON in Edit to explore its tree.'
+                    : 'Unable to display tree. Please fix the JSON syntax errors in Edit.'
+            ));
 
             return;
         }
@@ -93,9 +94,12 @@ export function createTreeRenderer(container, document){
                 row.append(label);
 
                 const kind = (typeof value === 'string') ? 'string' : ((typeof value === 'number') ? 'number' : 'literal');
-                const text = (typeof value === 'number' && !Number.isFinite(value)) ?
-                    'Number outside JavaScript range' :
-                    ((Object.is(value, -0)) ? '-0' : JSON.stringify(value));
+                const text = (typeof value === 'number' && !Number.isFinite(value))
+                    ? 'Number outside JavaScript range'
+                    : ((Object.is(value, -0))
+                        ? '-0'
+                        : JSON.stringify(value)
+                    );
 
                 row.append(element('span', `json-token-${kind}`, text));
 

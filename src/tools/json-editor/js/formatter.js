@@ -28,9 +28,9 @@ export function changeJsonIndent(source, previousWidth, nextWidth){
             let columns = 0;
 
             for(const char of prefix){
-                columns += (char === '\t') ?
-                    previousWidth - (columns % previousWidth) :
-                    1;
+                columns += (char === '\t')
+                    ? previousWidth - (columns % previousWidth)
+                    : 1;
             }
 
             lines.push({

@@ -83,6 +83,44 @@ export const EXIF_TAG = Object.freeze({
     LensModel:                  0xa434
 });
 
+/** Inspectの主要項目の表示順。各項目は [IFD名, タグID]。 */
+export const INSPECT_ORDER = Object.freeze([
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Make],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Model],
+    [IFD.EXIF, EXIF_TAG.LensModel],
+    [IFD.EXIF, EXIF_TAG.LensSpecification],
+    [IFD.EXIF, EXIF_TAG.FocalLength],
+    [IFD.EXIF, EXIF_TAG.FocalLengthIn35mmFilm],
+    [IFD.EXIF, EXIF_TAG.ExposureProgram],
+    [IFD.EXIF, EXIF_TAG.ExposureTime],
+    [IFD.EXIF, EXIF_TAG.FNumber],
+    [IFD.EXIF, EXIF_TAG.PhotographicSensitivity],
+    [IFD.EXIF, EXIF_TAG.ISOSpeed],
+    [IFD.EXIF, EXIF_TAG.MeteringMode],
+    [IFD.EXIF, EXIF_TAG.ExposureMode],
+    [IFD.EXIF, EXIF_TAG.ExposureBiasValue],
+    [IFD.EXIF, EXIF_TAG.WhiteBalance],
+    [IFD.EXIF, EXIF_TAG.Flash],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Orientation],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Software],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.DateTime],
+    [IFD.EXIF, EXIF_TAG.DateTimeOriginal],
+    [IFD.EXIF, EXIF_TAG.DateTimeDigitized],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Artist],
+    [IFD.PRIMARY, EXIF_IMAGE_TAG.Copyright],
+]);
+
+export const ORIENTATION_TAG = Object.freeze({
+    NORMAL:          1,
+    FLIP_HORIZONTAL: 2,
+    ROTATE_180:      3,
+    FLIP_VERTICAL:   4,
+    TRANSPOSE:       5,
+    ROTATE_90_CW:    6,
+    TRANSVERSE:      7,
+    ROTATE_270_CW:   8,
+});
+
 export const GPS_TAG = Object.freeze({
     LatitudeRef:  1,
     Latitude:     2,
@@ -110,9 +148,9 @@ export const TAG_NAMES = Object.freeze({
 
 export const FLASH_BITS = Object.freeze({
     FIRED:           0x01,
-    RETURN_SHIFT:    1,
-    RESERVED_RETURN: 1,
-    MODE_SHIFT:      3,
+    RETURN_SHIFT:    0x01,
+    RESERVED_RETURN: 0x01,
+    MODE_SHIFT:      0x03,
     FIELD_MASK:      0x03,
     NO_FUNCTION:     0x20,
     RED_EYE:         0x40,

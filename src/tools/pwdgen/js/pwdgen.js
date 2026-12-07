@@ -163,9 +163,10 @@ function arrayShuffle(array, crypt = true){
  * @return {number} The calculated entropy value, rounded to two decimal places.
  */
 function calcEntropy(length, useCharacterCount, unique = false){
-    const entropy = (unique) ?
-        Array.from({ length }, (_, index) => Math.log2(useCharacterCount - index)).reduce((sum, value) => sum + value, 0) :
-        length * Math.log2(useCharacterCount);
+    const entropy = (unique)
+        ? Array.from({ length }, (_, index) => Math.log2(useCharacterCount - index))
+            .reduce((sum, value) => sum + value, 0)
+        : length * Math.log2(useCharacterCount);
 
     return Number(entropy.toFixed(2));
 }
@@ -342,9 +343,9 @@ function passwordGenerate(opt){
 
     const temp = bulkPasswordGenerate(opt, PWD_GENERATE_COUNT);
 
-    return (temp !== null) ?
-        temp[(opt.algorithm === 'crypt') ? cryptoRandomIndex(temp.length) : Math.floor(Math.random() * temp.length)] :
-        null;
+    return (temp !== null)
+        ? (temp[(opt.algorithm === 'crypt') ? cryptoRandomIndex(temp.length) : Math.floor(Math.random() * temp.length)])
+        : null;
 }
 
 /**

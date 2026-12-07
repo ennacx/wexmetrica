@@ -20,7 +20,7 @@ Inspect follows the Exif Interoperability IFD pointer and shows the directory's 
 
 Exif dates use the browser's locale while preserving the recorded date and time. Exposure time is shown in seconds for values of 0.5 s or longer and as a reciprocal for shorter exposures, such as `1/125 s`. The display uses up to two decimal places, and `≈` marks values rounded for display. Exposure compensation is shown in EV, and aperture is shown as an f-number such as `f/2.8`. Focal length and 35 mm equivalent focal length are shown as separate fields in millimeters when their tags are present.
 
-Inspect shows exposure program and mode, metering, flash, white balance, and lens specifications when those tags are present. It translates recognized numeric codes and flash flags into labels. Orientation labels cover all eight standard values, including mirror and combined mirror-rotation orientations. Unknown codes remain visible as numbers.
+Inspect lists available Exif fields in a fixed order across files. It shows exposure program and mode, metering, flash, white balance, and lens specifications when those tags are present. It translates recognized numeric codes and flash flags into labels. Orientation labels cover all eight standard values, including mirror and combined mirror-rotation orientations. Unknown codes remain visible as numbers.
 
 Expand **Other Exif tags** for additional fields, including standard tag names where available, offsets, and subsecond timestamps. Each entry shows a monospace tag ID, the tag name where known, and a directory badge. TIFF type, element count, byte length, JPEG APP1 offset, and TIFF-relative value offset appear alongside the value on desktop and above it on narrow screens. Text and numeric values use a bounded preview. Opaque binary values such as MakerNote show up to 32 bytes in hexadecimal and printable ASCII.
 
@@ -30,7 +30,9 @@ Expand **Other Exif tags** for additional fields, including standard tag names w
 
 ## MPF images
 
-The preview tries available Exif and MPF thumbnails in order of encoded byte size, starting with the smallest. It tries the next candidate if a thumbnail fails to decode and falls back to the original JPEG if none works. If any Exif segment is unreadable or has a main-image or thumbnail Orientation other than Normal, including an invalid value, the preview uses the original JPEG so the browser can apply its orientation.
+On narrow screens, MPF images are shown as a list with labeled values for each image. On wider screens, a table makes it easier to compare images.
+
+The preview tries available Exif and MPF thumbnails in order of encoded byte size, starting with the smallest. It tries the next candidate if a thumbnail fails to decode and falls back to the original JPEG if none works. The browser applies each thumbnail's own valid Exif Orientation. If it has none, the preview uses the enclosing IFD1 Orientation for Exif thumbnails when available, then the first valid main-image Orientation. This fallback assumes the thumbnail shares the orientation of the enclosing image and affects only the preview.
 
 For files with a readable MP Index, **JPEG structure** shows up to 100 indexed images with their type, size, dependencies, and offsets. **MP offset** is the stored value, relative to the MP header for additional images. **File offset** is measured from the start of the file. The first image starts at file offset 0. **Issues** reports unreadable indexes and points to entries with range or dependency problems. JPEG range checks inspect SOI and EOI markers at the declared boundaries without decoding the additional images. MPF files can be inspected with cleanup disabled.
 

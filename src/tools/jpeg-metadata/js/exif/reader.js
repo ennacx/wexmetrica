@@ -31,6 +31,7 @@
 
 import { IFD, EXIF_IMAGE_TAG, EXIF_TAG } from './constants.js';
 import {
+    JPEG_SOI_MARKER, JPEG_EOI_MARKER,
     IFD_TYPE, IFD_DIRECTORY_OVERHEAD, IFD_ENTRY_BYTES, IFD_INLINE_VALUE_BYTES,
     TYPE_BYTES, TIFF_HEADER_BYTES
 } from '../tiff/constants.js';
@@ -278,9 +279,9 @@ export function readExif(tiff){
                 !issues.has('overlapping TIFF ranges')
                 && size >= 4
                 // SOI (FF D8)
-                && tiff[start] === 0xff && tiff[start + 1] === 0xd8
+                && view.getUint16(start, false) === JPEG_SOI_MARKER
                 // EOI (FF D9)
-                && tiff[end - 2] === 0xff && tiff[end - 1] === 0xd9
+                && view.getUint16(end - 2, false) === JPEG_EOI_MARKER
             ){
                 thumbnailJpeg = { offset: start, length: size };
             }

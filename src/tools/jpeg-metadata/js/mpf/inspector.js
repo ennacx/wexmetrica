@@ -1,4 +1,5 @@
 import { MPF_IDENTIFIER_BYTES } from './constants.js';
+import { JPEG_SOI_MARKER, JPEG_EOI_MARKER } from '../tiff/constants.js';
 import { readMpf } from './reader.js';
 
 /**
@@ -36,7 +37,7 @@ export function inspectMpf(bytes, jpeg){
 
     try{
         const entries  = readMpf(bytes.subarray(base, segment.end));
-        const firstEnd = jpeg.segments.find(({ marker }) => marker === 0xd9).end;
+        const firstEnd = jpeg.segments.find(({ marker }) => marker === (JPEG_EOI_MARKER & 0xff)).end;
 
         for(const entry of entries){
             // 最初の画像には特別なゼロオフセットが使用されており、
@@ -56,20 +57,27 @@ export function inspectMpf(bytes, jpeg){
             // 範囲を確認してから、JPEGの場合のみ宣言範囲の両端がSOI/EOIかを確認する。
             if(entry.size < 4 || entry.end > bytes.length){
                 entry.issues.push('Range is too short or outside the file');
-            } else if(
-                // JPEG
-                entry.format === 0
-                && (
-                    // SOI (FF D8) 判定
-                    bytes[entry.start] !== 0xff || bytes[entry.start + 1] !== 0xd8
-                    // EOI (FF D9) 判定
-                    || bytes[entry.end - 2] !== 0xff || bytes[entry.end - 1] !== 0xd9
-                )
-            ){
-                entry.issues.push('Range has no JPEG SOI or EOI at its boundaries');
+            } else{
+                const soi1 = JPEG_SOI_MARKER >> 8 & 0xff;
+                const soi2 = JPEG_SOI_MARKER & 0xff;
+                const eoi1 = JPEG_EOI_MARKER >> 8 & 0xff;
+                const eoi2 = JPEG_EOI_MARKER & 0xff;
+
+                if(
+                    // JPEG
+                    entry.format === 0
+                    && (
+                        // SOI (FF D8) 判定
+                        bytes[entry.start] !== soi1 || bytes[entry.start + 1] !== soi2
+                        // EOI (FF D9) 判定
+                        || bytes[entry.end - 2] !== eoi1 || bytes[entry.end - 1] !== eoi2
+                    )
+                ){
+                    entry.issues.push('Range has no JPEG SOI or EOI at its boundaries');
+                }
             }
 
-            if(entry.dependencies.some(number => number > entries.length || number === entry.number)){
+            if(entry.dependencies.some((number) => (number > entries.length || number === entry.number))){
                 entry.issues.push('Invalid dependent image reference');
             }
         }

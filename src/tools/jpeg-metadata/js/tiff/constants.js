@@ -1,3 +1,7 @@
+/** SOI と EOI のタグID */
+export const JPEG_SOI_MARKER = 0xffd8;
+export const JPEG_EOI_MARKER = 0xffd9;
+
 /** TIFFのIFDエントリで使う型名と型番号の対応。 */
 export const IFD_TYPE = Object.freeze({
     BYTE:       1,

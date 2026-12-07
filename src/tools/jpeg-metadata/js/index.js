@@ -1,20 +1,28 @@
 ﻿import { getById, createElem } from '#utils/dom.js';
 import { downloadBlob } from '#utils/download.js';
-import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, INSPECT_ORDER, TAG_NAMES } from './exif/constants.js';
 import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
 import { previewExifEntry } from './exif/formatter.js';
-import { createExifDisplayModel, inspectExif, getOrientation, readOrientation } from './exif/inspector.js';
+import { createExifDisplayModel, inspectExif, getOrientation } from './exif/inspector.js';
 import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
 import { inspectMpf } from './mpf/inspector.js';
 import { MP_TYPE_NAMES } from './mpf/definitions.js';
-import { collectImageReferences } from './images.js';
+import { collectImageReferences, createThumbnailPreview } from './images.js';
 
 // 表示上限数
 const LIST_VIEW_LIMIT = 100;
 
 const get = (id) => getById(`jpeg-${id}`, document);
 const node = (tag, value) => createElem(tag, value, document);
+
+/**
+ * enロケールで数値をフォーマットし、末尾に ' bytes' を付与する。
+ *
+ * @param {number} size - データサイズ
+ * @return {`${string} bytes`}
+ */
+const formatBytes = (size) => `${size.toLocaleString('en')} bytes`;
 
 const fileInput   = get('file');
 const fileStatus  = get('file-status');
@@ -35,7 +43,8 @@ const result      = get('result');
 const cleanStatus = get('clean-status');
 const orientation = get('orientation');
 
-const formatBytes = (size) => `${size.toLocaleString('en')} bytes`;
+// Inspectの表示順を格納するMap
+const inspectRanks = new Map(INSPECT_ORDER.map(([source, tag], rank) => [`${source}:${tag}`, rank]));
 
 let revision = 0;
 let input;
@@ -51,51 +60,46 @@ function clearPreview(){
 
     if(previewUrl){
         document.defaultView.URL.revokeObjectURL(previewUrl);
+
         previewUrl = undefined;
     }
 }
 
 /**
- * 向きが通常と確認できる場合だけ埋め込みサムネイルを試し、最後に元JPEGを使う。
- * 元JPEGのOrientationはブラウザーに適用させ、CSSでの二重回転を避ける。
+ * 埋め込みサムネイルを試し、最後に元JPEGを使う。Orientationはブラウザーが適用する。
  *
  * @param {File} file - 選択したJPEG。
+ * @param {Uint8Array} bytes - 選択したJPEGの読み取り済みデータ。
  * @param {import('./exif/inspector.js').ExifInspection[]} inspections - Exif APP1ごとの解析結果。
  * @param {import('./images.js').ImageReference[]} images - サイズ順の画像参照。
+ * @param {number|undefined} primaryOrientation - 主画像の向き。
  * @param {number} current - 選択時のリビジョン。
  * @returns {Promise<void>}
  */
-async function showPreview(file, inspections, images, current){
-    const normal = inspections.every(({ exif, error }) => (
-        !error
-        && exif
-        && [IFD.PRIMARY, IFD.THUMBNAIL].every((directory) => (
-            !exif.directories.get(directory)?.has(EXIF_IMAGE_TAG.Orientation)
-            || readOrientation(exif, directory) === 1
-        ))
-    ));
-
-    const candidates = (normal) ? [...images, null] : [null];
-
-    for(const image of candidates){
+async function showPreview(file, bytes, inspections, images, primaryOrientation, current){
+    for(const image of [...images, null]){
         try{
-            const start = image?.offset ?? 0;
-            const end   = start + (image?.length ?? file.size);
-            const jpeg  = file.slice(start, end, 'image/jpeg');
+            const jpeg = (image)
+                // サムネイルイメージがあればそれを使用
+                ? createThumbnailPreview(file, bytes, image, inspections, primaryOrientation)
+                // 無ければ主画像を使用
+                : file.slice(0, file.size, 'image/jpeg');
 
             previewUrl = document.defaultView.URL.createObjectURL(jpeg);
+
             preview.src = previewUrl;
 
             await preview.decode();
 
             if(revision === current){
                 preview.alt = (image)
-                    ? `Embedded ${image.source === 'exif' ? 'Exif' : 'MPF'} thumbnail`
+                    ? `Embedded ${(image.source === 'exif') ? 'Exif' : 'MPF'} thumbnail`
                     : 'Preview of the selected JPEG';
 
                 preview.hidden = false;
             }
 
+            // 解決したのでループを抜けて終了する
             return;
         } catch(e){
             if(revision !== current){
@@ -220,14 +224,15 @@ function renderInspection(jpeg, inspections, mpf){
         const display = createExifDisplayModel(exif);
 
         // 定義済みタグ
-        for(const { source, label, value } of display.fields){
+        for(const { source, tag, label, value } of display.fields){
             const target = (source === IFD.GPS) ? coordinates : fields;
 
-            if(target.length < LIST_VIEW_LIMIT){
+            if(target === fields || target.length < LIST_VIEW_LIMIT){
                 target.push({
                     label,
                     source,
                     value,
+                    rank: inspectRanks.get(`${source}:${tag}`) ?? INSPECT_ORDER.length,
                     marker: segment.name,
                     kind: segment.kind,
                     offset: segment.offset,
@@ -293,7 +298,10 @@ function renderInspection(jpeg, inspections, mpf){
 
     get('exif-summary').textContent = summary.join(' ');
 
-    inspectionFacts(get('exif-fields'), fields);
+    // Inspectsの行が `INSPECT_ORDER` の順になるようソート
+    fields.sort((a, b) => a.rank - b.rank);
+
+    inspectionFacts(get('exif-fields'), fields.slice(0, LIST_VIEW_LIMIT));
     inspectionFacts(get('gps-fields'), coordinates);
 
     gps.hidden = (!coordinates.length);
@@ -330,7 +338,10 @@ function renderInspection(jpeg, inspections, mpf){
 
         get('mpf-summary').textContent = summary.join(' ');
 
-        get('mpf-rows').replaceChildren(...displayed.map((entry) => {
+        const tableRows = [];
+        const mobileItems = [];
+
+        for(const entry of displayed){
             const type = `0x${entry.type.toString(16).padStart(6, '0')}`;
             const name = MP_TYPE_NAMES.get(entry.type);
 
@@ -342,22 +353,45 @@ function renderInspection(jpeg, inspections, mpf){
                 ...entry.issues
             ].filter(Boolean).join(' · ');
 
-            const row = node('tr');
+            const number = (entry.number === 1) ? '1 (first)' : String(entry.number);
+            const fields = [
+                ['MP type', name ?? type],
+                ['MP offset', String(entry.dataOffset)],
+                ['File offset', String(entry.start)],
+                ['Bytes', String(entry.size)],
+                ['Dependencies', entry.dependencies.filter(Boolean).join(', ') || '—'],
+                ['Details', details],
+            ];
 
-            for(const value of [
-                (entry.number === 1) ? '1 (first)' : String(entry.number),
-                (name) ? name : type,
-                String(entry.dataOffset),
-                String(entry.start),
-                String(entry.size),
-                entry.dependencies.filter(Boolean).join(', ') || '—',
-                details
-            ]){
-                row.append(node('td', value));
+            // PC用 (Table)
+            {
+                const row = node('tr');
+                row.append(node('td', number));
+
+                for(const [, value] of fields){
+                    row.append(node('td', value));
+                }
+
+                tableRows.push(row);
+
+                get('mpf-rows').replaceChildren(...tableRows);
             }
 
-            return row;
-        }));
+            // SP用 (List)
+            {
+                const item   = node('li');
+                const values = node('dl');
+
+                values.className = 'jpeg-facts';
+                facts(values, fields);
+
+                item.append(node('h3', `Image ${number}`), values);
+
+                mobileItems.push(item);
+
+                get('mpf-list').replaceChildren(...mobileItems);
+            }
+        }
 
         mpfDetails.hidden = false;
 
@@ -398,7 +432,13 @@ fileInput.addEventListener('change', async () => {
     mpfDetails.open = true;
     mpfDetails.hidden = true;
 
-    for(const id of ['file-info', 'issue-list', 'exif-summary', 'exif-fields', 'gps-fields', 'tag-list', 'segment-rows', 'mpf-summary', 'mpf-rows']){
+    for(const id of [
+        'file-info', 'issue-list',
+        'exif-summary', 'exif-fields',
+        'gps-fields',
+        'tag-list', 'segment-rows',
+        'mpf-summary', 'mpf-rows', 'mpf-list'
+    ]){
         get(id).replaceChildren();
     }
 
@@ -450,9 +490,12 @@ fileInput.addEventListener('change', async () => {
         const jpeg            = parseJpeg(bytes);
         const exifInspections = inspectExif(bytes, jpeg);
         const mpfInspections  = inspectMpf(bytes, jpeg);
-
         const { width, height } = jpeg;
-        const display = getDisplayDimensions(width, height, getOrientation(exifInspections));
+
+        // 主画像の回転状態を取得
+        const primaryOrientation = getOrientation(exifInspections);
+
+        const display = getDisplayDimensions(width, height, primaryOrientation);
 
         const dimensions = (w, h) => `${w} × ${h} px (${formatAspectRatio(w, h)})`;
 
@@ -460,8 +503,11 @@ fileInput.addEventListener('change', async () => {
             ...details,
             ['Format', 'JPEG'],
             ['Display dimensions', dimensions(display.width, display.height)],
-            ...((display.width !== width || display.height !== height) ?
-                [['Stored dimensions', dimensions(width, height)]] : []),
+            ...(
+                (display.width !== width || display.height !== height)
+                    ? [['Stored dimensions', dimensions(width, height)]]
+                    : []
+            ),
         ]);
 
         renderInspection(jpeg, exifInspections, mpfInspections);
@@ -478,11 +524,14 @@ fileInput.addEventListener('change', async () => {
             ? 'JPEG markers inspected. See Issues for cleanup restrictions.'
             : 'JPEG marker structure inspected.';
 
-        options.disabled = cleanButton.disabled = Boolean(jpeg.restrictions.length);
+        const flag = Boolean(jpeg.restrictions.length);
+
+        options.disabled     = flag;
+        cleanButton.disabled = flag;
 
         const images = collectImageReferences(exifInspections, mpfInspections);
 
-        void showPreview(file, exifInspections, images, current);
+        void showPreview(file, bytes, exifInspections, images, primaryOrientation, current);
     } catch(e){
         fileStatus.textContent = `JPEG inspection failed. ${e.message}`;
     }

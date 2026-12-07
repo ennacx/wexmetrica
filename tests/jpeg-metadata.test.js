@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
 import { decode } from '../src/tools/jpeg-metadata/js/tiff/decoder.js';
-import { EXIF_TAG, IFD, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
+import { EXIF_TAG, IFD, INSPECT_ORDER, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
 import { IFD_TYPE } from '../src/tools/jpeg-metadata/js/tiff/constants.js';
 import { readExif } from '../src/tools/jpeg-metadata/js/exif/reader.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
@@ -13,7 +13,18 @@ import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
 const { createExifDisplayModel, getOrientation, inspectExif } =
     await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
 const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
+const { EXIF_DEFINITIONS } = await import('../src/tools/jpeg-metadata/js/exif/definitions.js');
 const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
+
+test('Inspect order lists each labeled non-GPS tag exactly once', () => {
+    const fields = Object.entries(EXIF_DEFINITIONS)
+        .filter(([source]) => source !== IFD.GPS)
+        .flatMap(([source, definitions]) => Object.entries(definitions)
+            .filter(([, { label }]) => label)
+            .map(([tag]) => `${source}:${tag}`));
+
+    assert.deepEqual(INSPECT_ORDER.map(([source, tag]) => `${source}:${tag}`).sort(), fields.sort());
+});
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {
     for(let orientation = 1; orientation <= 8; orientation++){
@@ -54,7 +65,7 @@ function jpeg(segments = [], progressive = false){
         ...(progressive ? [scan] : []), Buffer.from([255, 217])]);
 }
 
-function mpfFixture(little, primarySegments = []){
+function mpfFixture(little, primarySegments = [], second = jpeg([], true)){
     const tiff = Buffer.alloc(70);
     const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.length);
     const u16 = (offset, value) => view.setUint16(offset, value, little);
@@ -75,7 +86,6 @@ function mpfFixture(little, primarySegments = []){
     const build = () => jpeg([...primarySegments, marker(0xe2, Buffer.concat([ascii('MPF\0'), tiff]))]);
     const initial = build();
     const base = parseJpeg(initial).segments.find(({ kind }) => kind === 'MPF').payload + 4;
-    const second = jpeg([], true);
     const secondStart = initial.length + 3;
     u32(38, 0xa0030000);
     u32(42, initial.length);
@@ -665,6 +675,16 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('mpf').hidden, false);
         assert.match(get('mpf-summary').textContent, /2 indexed image/);
         assert.match(get('mpf-rows').children[1].children[1].textContent, /Large thumbnail/);
+        assert.deepEqual(get('mpf-list').children.map((item) => item.children[0].textContent), [
+            'Image 1 (first)', 'Image 2'
+        ]);
+        const [mobileImage, tableImage] = [get('mpf-list'), get('mpf-rows')].map((list) => list.children[1]);
+        const mobileFacts = mobileImage.children[1].children.map((child) => child.textContent);
+        assert.deepEqual(mobileFacts.filter((_, index) => index % 2 === 0), [
+            'MP type', 'MP offset', 'File offset', 'Bytes', 'Dependencies', 'Details'
+        ]);
+        assert.deepEqual(mobileFacts.filter((_, index) => index % 2 === 1),
+            tableImage.children.slice(1).map((cell) => cell.textContent));
         assert.equal(get('clean').disabled, true);
 
         const delayed = Promise.withResolvers();
@@ -681,10 +701,28 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('issues').hidden, true);
         assert.equal(get('mpf').hidden, true);
         assert.deepEqual(get('mpf-rows').children, []);
+        assert.deepEqual(get('mpf-list').children, []);
         assert.deepEqual(get('issue-list').children, []);
         assert.match(get('exif-summary').textContent, /No Exif segments/);
         await get('clean').fire('click');
         assert.match(get('clean-status').textContent, /No matching metadata/);
+
+        const reordered = exifFixture(true);
+        const makeEntry = Buffer.from(reordered.subarray(10, 22));
+        reordered.copy(reordered, 10, 22, 34);
+        makeEntry.copy(reordered, 22);
+        const orderedInput = jpeg([app1(reordered), app1(exifFixture(false))]);
+        file.files = [new File([orderedInput], 'inspect-order.jpg')];
+        await file.fire('change');
+        const terms = get('exif-fields').children.filter((_, index) => index % 2 === 0);
+        assert.deepEqual(terms.map((term) => term.children[0].textContent), [
+            'Camera make', 'Camera make', 'Exposure time', 'Exposure time', 'Orientation', 'Orientation'
+        ]);
+        const exifOffsets = parseJpeg(orderedInput).segments.filter(({ kind }) => kind === 'Exif')
+            .map(({ offset }) => `APP1 (Exif) offset: ${offset} bytes`);
+        assert.deepEqual(terms.map((term) => term.children[2].textContent), [
+            ...exifOffsets, ...exifOffsets, ...exifOffsets
+        ]);
 
         const embedded = jpeg();
         const largerExif = jpeg([comment, comment]);
@@ -702,12 +740,38 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(preview.alt, 'Embedded MPF thumbnail');
         assert.deepEqual(Buffer.from(await blob.arrayBuffer()), mixed.second);
 
+        async function assertOrientedPreview(source, orientation){
+            const bytes = Buffer.from(await blob.arrayBuffer());
+            const parsed = parseJpeg(bytes);
+            const exif = parsed.segments.find(({ kind }) => kind === 'Exif');
+            assert.equal(getOrientation(inspect(bytes)), orientation);
+            assert.deepEqual(Buffer.concat([bytes.subarray(0, exif.offset), bytes.subarray(exif.end)]), source);
+        }
+
+        for(let orientation = 2; orientation <= 8; orientation++){
+            const invalidThumbnail = exifWithThumbnail(Buffer.alloc(embedded.length), orientation);
+            const fallback = mpfFixture(false, [app1(invalidThumbnail)]);
+            file.files = [new File([fallback.bytes()], 'oriented-mpf.jpg')];
+            await file.fire('change');
+            assert.equal(preview.alt, 'Embedded MPF thumbnail');
+            await assertOrientedPreview(fallback.second, orientation);
+        }
+
+        for(const orientation of [1, 8]){
+            const second = jpeg([app1(exifFixture(true, { orientation }))], true);
+            const fallback = mpfFixture(false, [app1(exifFixture(true, { orientation: 6 }))], second);
+            file.files = [new File([fallback.bytes()], 'mpf-with-own-orientation.jpg')];
+            await file.fire('change');
+            assert.equal(preview.alt, 'Embedded MPF thumbnail');
+            assert.deepEqual(Buffer.from(await blob.arrayBuffer()), second);
+        }
+
         for(let orientation = 2; orientation <= 8; orientation++){
             const oriented = jpeg([app1(exifWithThumbnail(embedded, orientation))]);
             file.files = [new File([oriented], 'oriented.jpg')];
             await file.fire('change');
-            assert.equal(preview.alt, 'Preview of the selected JPEG');
-            assert.deepEqual(Buffer.from(await blob.arrayBuffer()), oriented);
+            assert.equal(preview.alt, 'Embedded Exif thumbnail');
+            await assertOrientedPreview(embedded, orientation);
         }
         const withThumbnail = jpeg([app1(exifWithThumbnail(embedded, 1))]);
         file.files = [new File([withThumbnail], 'embedded.jpg')];

@@ -2,7 +2,7 @@
  * JPEGのメタデータ削除、Exif GPS削除、出力検証を担当するライブラリ。
  */
 
-import { IFD, EXIF_IMAGE_TAG } from './exif/constants.js';
+import { IFD, EXIF_IMAGE_TAG, ORIENTATION_TAG } from './exif/constants.js';
 import { parseJpeg } from './jpeg-parser.js';
 import { inspectExif, readOrientation } from './exif/inspector.js';
 import { rebuildWithoutGps } from './gps-cleaner.js';
@@ -51,7 +51,7 @@ export function orientationWarning(inspections){
 
         if(value === undefined){
             ambiguous = true;
-        } else if(value !== 1){
+        } else if(value !== ORIENTATION_TAG.NORMAL){
             return 'Removing Exif Orientation may rotate or mirror the displayed image.';
         }
     }

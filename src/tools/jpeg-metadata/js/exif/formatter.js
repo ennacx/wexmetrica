@@ -38,9 +38,9 @@ export function formatExifEntry(source, entry, little){
         return decoded.text.replace(/\0+$/, '').replaceAll('\0', ' / ') + (decoded.truncated ? '…' : '');
     }
     if(decoded.kind === 'numeric'){
-        const values = decoded.values.map((value) => (typeof value === 'number') ?
-            value :
-            `${value.numerator}/${value.denominator}`
+        const values = decoded.values.map((value) => (typeof value === 'number')
+            ? value
+            : `${value.numerator}/${value.denominator}`
         );
 
         return values.join(', ') + (decoded.truncated ? ', …' : '');

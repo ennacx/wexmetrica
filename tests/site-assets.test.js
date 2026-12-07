@@ -110,9 +110,10 @@ test('native asset allowlist retains shared modules and Worker imports while exc
         if(!filename.endsWith('.js')) continue;
         const code = readFileSync(source, 'utf8');
         for(const [, specifier] of code.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)){
-            const target = specifier.startsWith('#') ?
-                'assets/js/' + specifier.slice(1) :
-                path.posix.normalize(path.posix.join(path.posix.dirname(filename), specifier));
+            const target = specifier.startsWith('#')
+                ? 'assets/js/' + specifier.slice(1)
+                : path.posix.normalize(path.posix.join(path.posix.dirname(filename), specifier));
+
             assert.ok(files.has(target), `${filename} imports missing ${specifier}`);
         }
     }

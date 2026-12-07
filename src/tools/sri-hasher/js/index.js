@@ -1,6 +1,8 @@
 import { getById, querySel } from '#utils/dom.js';
 import { bindCopyButton } from '#components/copy-button.js';
-import { validateURL, validateFile, fetchContent, sriFromArrayBuffer, makeHtmlTag } from './sri-hasher.js';
+import {
+    validateURL, validateFile, fetchContent, sriFromArrayBuffer, makeHtmlTag
+} from './sri-hasher.js';
 
 export function initializeSriHasher(document){
     const root = querySel('[data-sri-hasher]', document);
@@ -13,20 +15,20 @@ export function initializeSriHasher(document){
 
     const get = (id) => getById(`sri-${id}`, document);
 
-    const form = get('form');
-    const settings = get('settings');
-    const url = get('url');
-    const file = get('file');
+    const form      = get('form');
+    const settings  = get('settings');
+    const url       = get('url');
+    const file      = get('file');
     const algorithm = get('algorithm');
-    const generate = get('generate');
-    const error = get('error');
-    const progress = get('progress');
-    const status = get('copy-status');
-    const result = get('results');
-    const panel = get('result-panel');
-    const modes = [...root.querySelectorAll('[name="source-mode"]')];
-    const copy = get('copy');
-    const copyTag = get('tag-copy');
+    const generate  = get('generate');
+    const error     = get('error');
+    const progress  = get('progress');
+    const status    = get('copy-status');
+    const result    = get('results');
+    const panel     = get('result-panel');
+    const modes     = [...root.querySelectorAll('[name="source-mode"]')];
+    const copy      = get('copy');
+    const copyTag   = get('tag-copy');
 
     const cryptoReady = (typeof globalThis.crypto?.subtle?.digest === 'function');
 
@@ -108,9 +110,9 @@ export function initializeSriHasher(document){
 
         if(!validation.isValid){
             ((remote) ? url : file).setAttribute('aria-invalid', 'true');
-            showError((remote) ?
-                'Enter an HTTP or HTTPS URL for a .js or .css resource. URLs with file or filename query parameters are also supported.' :
-                'Select a JavaScript (.js) or CSS (.css) file.'
+            showError((remote)
+                ? 'Enter an HTTP or HTTPS URL for a .js or .css resource. URLs with file or filename query parameters are also supported.'
+                : 'Select a JavaScript (.js) or CSS (.css) file.'
             );
 
             return;
@@ -127,9 +129,9 @@ export function initializeSriHasher(document){
         panel.setAttribute('aria-busy', 'true');
         generate.querySelector('span').textContent = 'Generating…';
 
-        progress.textContent = (remote) ?
-            'Fetching resource and generating hash…' :
-            'Reading local file and generating hash…';
+        progress.textContent = (remote)
+            ? 'Fetching resource and generating hash…'
+            : 'Reading local file and generating hash…';
 
         try{
             const buffer = (remote) ? await fetchContent(source) : await selected.arrayBuffer();
@@ -143,9 +145,9 @@ export function initializeSriHasher(document){
 
             get('value').textContent = current.sri;
             get('tag').textContent = current.tag;
-            get('result-note').textContent = (remote) ?
-                'Generated from the fetched response. Regenerate if the resource changes.' :
-                'Generated from your local file. Adjust the relative path for its published location.';
+            get('result-note').textContent = (remote)
+                ? 'Generated from the fetched response. Regenerate if the resource changes.'
+                : 'Generated from your local file. Adjust the relative path for its published location.';
 
             get('empty').hidden = true;
 

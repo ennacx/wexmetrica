@@ -180,28 +180,34 @@ export function createRenderer(root){
                 get('matches').replaceChildren();
                 get('highlight').replaceChildren();
 
-                const label = (status === 'running') ?
-                    'Running…' :
-                    ((status === 'scheduled') ?
-                        'Waiting…' :
-                        ((status === 'idle') ? 'Not run' : 'Error')
+                get('match-count').textContent = (status === 'running')
+                    ? 'Running…'
+                    : ((status === 'scheduled')
+                        ? 'Waiting…'
+                        : ((status === 'idle')
+                            ? 'Not run'
+                            : 'Error'
+                        )
+                    );
+                get('results-empty').textContent = (result?.error) ? 'No results. Check the status above.' : 'No results yet.';
+
+                const missingInputMessage = (input?.pattern === '' && input?.text === '')
+                    ? 'Enter a pattern and test text.'
+                    : ((input?.pattern === '')
+                        ? 'Enter a pattern.'
+                        : ((input?.text === '')
+                            ? 'Enter test text.'
+                            : null
+                        )
                     );
 
-                get('match-count').textContent = label;
-                get('results-empty').textContent = (result?.error) ? 'No results. Check the status above.' : 'No results yet.';
-                const missingInputMessage = (input?.pattern === '' && input?.text === '') ?
-                    'Enter a pattern and test text.' :
-                    (input?.pattern === '') ? 'Enter a pattern.' :
-                    (input?.text === '') ? 'Enter test text.' : null;
-
-                statusNode.textContent =
-                    result?.error?.message ??
-                    missingInputMessage ??
-                    ((status === 'scheduled') ?
-                        'Waiting for input to settle…' :
-                        ((status === 'running') ?
-                            'Running in a worker…' :
-                            'Not run · Choose Run or switch to Auto.'
+                statusNode.textContent = result?.error?.message
+                    ?? missingInputMessage
+                    ?? ((status === 'scheduled')
+                        ? 'Waiting for input to settle…'
+                        : ((status === 'running')
+                            ? 'Running in a worker…'
+                            : 'Not run · Choose Run or switch to Auto.'
                         )
                     );
             } else{
@@ -211,9 +217,9 @@ export function createRenderer(root){
 
                 const count = result.matches.length;
 
-                get('match-count').textContent = (result.truncated) ?
-                    `${count}+ matches` :
-                    `${count} match${(count > 1) ? 'es' : ''}`;
+                get('match-count').textContent = (result.truncated)
+                    ? `${count}+ matches`
+                    : `${count} match${(count > 1) ? 'es' : ''}`;
 
                 if(result.truncated && count === 0){
                     get('match-count').textContent = 'Limit reached';
@@ -240,9 +246,9 @@ export function createRenderer(root){
                     statusNode.dataset.state = 'limited';
                 }
 
-                statusNode.textContent = (count === 0 && !result.truncated) ?
-                    'No matches' :
-                    [
+                statusNode.textContent = (count === 0 && !result.truncated)
+                    ? 'No matches'
+                    : [
                         ((result.truncated) ? `${count} matches collected` : `${count} matches`),
                         `${result.elapsedMs.toFixed(1)} ms`,
                         `UTF-16 offsets, end exclusive.${(notes.length) ? ` ${notes.join(' ')}` : ''}`

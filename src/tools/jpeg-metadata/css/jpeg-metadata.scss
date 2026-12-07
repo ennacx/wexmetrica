@@ -317,3 +317,45 @@
 
     justify-content: flex-start;
 }
+
+.jpeg-mpf-list {
+    display: none;
+}
+
+@include mixin.mobile {
+    .jpeg-mpf-table {
+        display: none;
+    }
+
+    .jpeg-mpf-list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            padding: 12px;
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+        }
+
+        h3 {
+            border-bottom: 1px solid var(--color-border);
+            margin: 0 0 .5rem;
+            padding-bottom: .4rem;
+            font-size: 1rem;
+        }
+
+        .jpeg-facts {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+            margin: 0;
+            font-size: 14px;
+        }
+
+        dd:last-child {
+            font-family: inherit;
+        }
+    }
+}

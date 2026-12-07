@@ -4,14 +4,14 @@
 
 import { IFD_TYPE } from '../tiff/constants.js';
 import { decode as tiffDecode } from '../tiff/decoder.js';
-import { IFD, EXIF_IMAGE_TAG } from './constants.js';
+import { IFD, EXIF_IMAGE_TAG, ORIENTATION_TAG } from './constants.js';
 import { EXIF_DEFINITIONS } from './definitions.js';
 import { readExif } from './reader.js';
 import { formatExifEntry } from './formatter.js';
 
 /**
  * @typedef {object} ExifDisplayModel
- * @property {{source: string, label: string, value: string}[]} fields - 主要項目とGPS欄に表示する値。
+ * @property {{source: string, tag: number, label: string, value: string}[]} fields - 主要項目とGPS欄に表示する値。
  * @property {{source: string, tag: number}[]} otherTags - 詳細一覧に表示するタグのIFD名とID。
  */
 
@@ -32,7 +32,11 @@ export function readOrientation(exif, directory = IFD.PRIMARY){
     const decoded = tiffDecode(entry, exif.little);
     const value = (decoded.kind === 'numeric') ? decoded.values[0] : undefined;
 
-    return (Number.isInteger(value) && value >= 1 && value <= 8)
+    return (
+        Number.isInteger(value)
+        && value >= ORIENTATION_TAG.NORMAL
+        && value <= ORIENTATION_TAG.ROTATE_270_CW
+    )
         ? value
         : undefined;
 }
@@ -72,6 +76,7 @@ export function createExifDisplayModel(exif){
             if(label){
                 fields.push({
                     source,
+                    tag: entry.tag,
                     label,
                     value: formatExifEntry(source, entry, exif.little),
                 });
