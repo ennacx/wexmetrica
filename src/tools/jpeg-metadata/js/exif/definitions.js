@@ -101,6 +101,57 @@ const SHORT_VALUES = Object.freeze({
     }
 });
 
+export const INSPECT_GROUPS = Object.freeze([
+    {
+        label: 'Camera & Lens',
+        tags: [
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Make],
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Model],
+            [IFD.EXIF, EXIF_TAG.LensModel],
+            [IFD.EXIF, EXIF_TAG.LensSpecification],
+            [IFD.EXIF, EXIF_TAG.FocalLength],
+            [IFD.EXIF, EXIF_TAG.FocalLengthIn35mmFilm],
+        ],
+    },
+    {
+        label: 'Exposure & Shooting',
+        tags: [
+            [IFD.EXIF, EXIF_TAG.ExposureTime],
+            [IFD.EXIF, EXIF_TAG.FNumber],
+            [IFD.EXIF, EXIF_TAG.PhotographicSensitivity],
+            [IFD.EXIF, EXIF_TAG.ISOSpeed],
+            [IFD.EXIF, EXIF_TAG.ExposureBiasValue],
+            [IFD.EXIF, EXIF_TAG.ExposureProgram],
+            [IFD.EXIF, EXIF_TAG.ExposureMode],
+            [IFD.EXIF, EXIF_TAG.MeteringMode],
+            [IFD.EXIF, EXIF_TAG.WhiteBalance],
+            [IFD.EXIF, EXIF_TAG.Flash],
+        ],
+    },
+    {
+        label: 'Date & Time',
+        tags: [
+            [IFD.EXIF, EXIF_TAG.DateTimeOriginal],
+            [IFD.EXIF, EXIF_TAG.DateTimeDigitized],
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.DateTime],
+        ],
+    },
+    {
+        label: 'Image & Software',
+        tags: [
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Orientation],
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Software],
+        ],
+    },
+    {
+        label: 'Author & Copyright',
+        tags: [
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Artist],
+            [IFD.PRIMARY, EXIF_IMAGE_TAG.Copyright],
+        ],
+    },
+]);
+
 const FLASH_MODES = [
     null,
     'Forced on',
@@ -361,7 +412,7 @@ export const EXIF_DEFINITIONS = Object.freeze({
             label: 'Software',
         },
         [EXIF_IMAGE_TAG.DateTime]: {
-            label: 'DateTime',
+            label: 'Modified date',
             type: IFD_TYPE.ASCII,
             count: 20,
             format: date,
@@ -396,13 +447,13 @@ export const EXIF_DEFINITIONS = Object.freeze({
             label: 'ISO speed',
         },
         [EXIF_TAG.DateTimeOriginal]: {
-            label: 'DateTimeOriginal',
+            label: 'Taken date',
             type: IFD_TYPE.ASCII,
             count: 20,
             format: date,
         },
         [EXIF_TAG.DateTimeDigitized]: {
-            label: 'DateTimeDigitized',
+            label: 'Digitized date',
             type: IFD_TYPE.ASCII,
             count: 20,
             format: date,

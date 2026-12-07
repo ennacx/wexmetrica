@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_FILE_BYTES, parseJpeg } from '../src/tools/jpeg-metadata/js/jpeg-parser.js';
 import { decode } from '../src/tools/jpeg-metadata/js/tiff/decoder.js';
-import { EXIF_TAG, IFD, INSPECT_ORDER, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
+import { EXIF_TAG, IFD, TAG_NAMES } from '../src/tools/jpeg-metadata/js/exif/constants.js';
 import { IFD_TYPE } from '../src/tools/jpeg-metadata/js/tiff/constants.js';
 import { readExif } from '../src/tools/jpeg-metadata/js/exif/reader.js';
 import { getAspectRatio, getDisplayDimensions, formatAspectRatio } from '../src/tools/jpeg-metadata/js/image-geometry.js';
@@ -13,7 +13,7 @@ import { inspectMpf } from '../src/tools/jpeg-metadata/js/mpf/inspector.js';
 const { createExifDisplayModel, getOrientation, inspectExif } =
     await import('../src/tools/jpeg-metadata/js/exif/inspector.js');
 const { previewExifEntry } = await import('../src/tools/jpeg-metadata/js/exif/formatter.js');
-const { EXIF_DEFINITIONS } = await import('../src/tools/jpeg-metadata/js/exif/definitions.js');
+const { EXIF_DEFINITIONS, INSPECT_GROUPS } = await import('../src/tools/jpeg-metadata/js/exif/definitions.js');
 const { cleanedFilename, cleanJpeg } = await import('../src/tools/jpeg-metadata/js/jpeg-cleaner.js');
 
 test('Inspect order lists each labeled non-GPS tag exactly once', () => {
@@ -23,7 +23,8 @@ test('Inspect order lists each labeled non-GPS tag exactly once', () => {
             .filter(([, { label }]) => label)
             .map(([tag]) => `${source}:${tag}`));
 
-    assert.deepEqual(INSPECT_ORDER.map(([source, tag]) => `${source}:${tag}`).sort(), fields.sort());
+    const groupedTags = INSPECT_GROUPS.flatMap(({ tags }) => tags.map(([source, tag]) => `${source}:${tag}`));
+    assert.deepEqual(groupedTags.sort(), fields.sort());
 });
 
 test('computes oriented dimensions and handles approximate, unusual and invalid ratios', () => {
@@ -438,7 +439,7 @@ test('formats Exif date and focal lengths and preserves the equivalent focal len
     for(const little of [true, false]){
         const tiff = exifFixture(little, { displayValues: { date } });
         const values = fields(readExif(tiff));
-        assert.equal(values.DateTimeOriginal, expectedDate);
+        assert.equal(values['Taken date'], expectedDate);
         assert.equal(values['Focal length'], `${new Intl.NumberFormat().format(35)} mm`);
         assert.equal(values['35 mm equivalent focal length'], `${new Intl.NumberFormat().format(50)} mm`);
 
@@ -448,7 +449,7 @@ test('formats Exif date and focal lengths and preserves the equivalent focal len
 
     const invalid = '2025:02:30 14:05:06';
     const values = fields(readExif(exifFixture(true, { displayValues: { date: invalid, denominator: 0, equivalent: 0 } })));
-    assert.equal(values.DateTimeOriginal, invalid);
+    assert.equal(values['Taken date'], invalid);
     assert.equal(values['Focal length'], '350/0');
     assert.equal(values['35 mm equivalent focal length'], 'Unknown');
 });
@@ -459,13 +460,16 @@ for(const little of [true, false]){
         const input = jpeg([app1(tiff), adobe], true);
         const source = Buffer.from(input);
         const [{ exif }] = inspect(input);
-        const { fields } = createExifDisplayModel(exif);
-        assert.deepEqual(fields.map(({ value }) => value), ['<img src=x>Cam', 'Rotate 90° CW', '1/125 s', 'N', '37/1, 14/1, 72345/1000']);
+        const { fields, gpsFields } = createExifDisplayModel(exif);
+        assert.deepEqual(fields.map(({ value }) => value), ['<img src=x>Cam', 'Rotate 90° CW', '1/125 s']);
+        assert.deepEqual(gpsFields.map(({ value }) => value), ['N', '37/1, 14/1, 72345/1000']);
         const { bytes, removed, retained, warning } = cleanJpeg(input, 'location');
         const [after] = inspect(bytes);
         assert.equal(after.exif.little, little);
         assert.equal(after.exif.directories.has('GPS IFD'), false);
-        assert.deepEqual(createExifDisplayModel(after.exif).fields, fields.filter(({ source }) => source !== IFD.GPS));
+        const afterDisplay = createExifDisplayModel(after.exif);
+        assert.deepEqual(afterDisplay.fields, fields);
+        assert.deepEqual(afterDisplay.gpsFields, []);
         assert.equal(Buffer.from(bytes).includes(tiff.subarray(168, 192)), false);
         assert.deepEqual(scanBytes(bytes), scanBytes(input));
         assert.deepEqual(input, source);
@@ -631,8 +635,10 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.equal(get('issues').hidden, true);
         assert.equal(get('segment-rows').children[0].children[0].children[0].textContent, 'SOI');
         assert.equal(get('inspect').hidden, false);
-        assert.ok(get('exif-fields').children.some((entry) => entry.textContent === '<img src=x>Cam'));
-        const fieldSource = get('exif-fields').children[0].children;
+        const cameraFields = get('exif-fields').children[0].children[1].children;
+        assert.equal(cameraFields[1].textContent, '<img src=x>Cam');
+        assert.equal(get('gps-fields').children[1].textContent, 'N');
+        const fieldSource = cameraFields[0].children;
         assert.equal(fieldSource[1].className, 'badge');
         assert.equal(fieldSource[1].textContent, 'IFD0');
         assert.equal(fieldSource[2].textContent, `APP1 (Exif) offset: ${parseJpeg(input).segments.find(({ kind }) => kind === 'Exif').offset} bytes`);
@@ -714,7 +720,11 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         const orderedInput = jpeg([app1(reordered), app1(exifFixture(false))]);
         file.files = [new File([orderedInput], 'inspect-order.jpg')];
         await file.fire('change');
-        const terms = get('exif-fields').children.filter((_, index) => index % 2 === 0);
+        const groups = get('exif-fields').children;
+        assert.deepEqual(groups.map((group) => group.children[0].textContent), [
+            'Camera & Lens', 'Exposure & Shooting', 'Image & Software'
+        ]);
+        const terms = groups.flatMap((group) => group.children[1].children.filter((_, index) => index % 2 === 0));
         assert.deepEqual(terms.map((term) => term.children[0].textContent), [
             'Camera make', 'Camera make', 'Exposure time', 'Exposure time', 'Orientation', 'Orientation'
         ]);
@@ -723,6 +733,11 @@ test('UI keeps hostile text literal, downloads a verified Blob, and ignores stal
         assert.deepEqual(terms.map((term) => term.children[2].textContent), [
             ...exifOffsets, ...exifOffsets, ...exifOffsets
         ]);
+
+        const repeatedExif = app1(exifFixture(true, { gps: false }));
+        file.files = [new File([jpeg(Array(34).fill(repeatedExif))], 'inspect-limit.jpg')];
+        await file.fire('change');
+        assert.deepEqual(get('exif-fields').children.map((group) => group.children[1].children.length / 2), [34, 34, 32]);
 
         const embedded = jpeg();
         const largerExif = jpeg([comment, comment]);

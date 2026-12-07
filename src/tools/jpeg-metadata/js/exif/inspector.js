@@ -11,7 +11,8 @@ import { formatExifEntry } from './formatter.js';
 
 /**
  * @typedef {object} ExifDisplayModel
- * @property {{source: string, tag: number, label: string, value: string}[]} fields - 主要項目とGPS欄に表示する値。
+ * @property {{source: string, tag: number, label: string, value: string}[]} fields - 主要項目に表示する値。
+ * @property {{source: string, tag: number, label: string, value: string}[]} gpsFields - GPS欄に表示する値。
  * @property {{source: string, tag: number}[]} otherTags - 詳細一覧に表示するタグのIFD名とID。
  */
 
@@ -67,6 +68,7 @@ export function getOrientation(inspections){
  */
 export function createExifDisplayModel(exif){
     const fields    = [];
+    const gpsFields = [];
     const otherTags = [];
 
     for(const [source, entries] of exif.directories){
@@ -74,12 +76,18 @@ export function createExifDisplayModel(exif){
             const label = EXIF_DEFINITIONS[source]?.[entry.tag]?.label;
 
             if(label){
-                fields.push({
+                const pushData = {
                     source,
                     tag: entry.tag,
                     label,
                     value: formatExifEntry(source, entry, exif.little),
-                });
+                };
+
+                if(source !== IFD.GPS){
+                    fields.push(pushData);
+                } else{
+                    gpsFields.push(pushData);
+                }
             } else{
                 otherTags.push({
                     source,
@@ -89,7 +97,7 @@ export function createExifDisplayModel(exif){
         }
     }
 
-    return { fields, otherTags };
+    return { fields, gpsFields, otherTags };
 }
 
 /**

@@ -1,13 +1,14 @@
 ﻿import { getById, createElem } from '#utils/dom.js';
 import { downloadBlob } from '#utils/download.js';
-import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, INSPECT_ORDER, TAG_NAMES } from './exif/constants.js';
-import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
-import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
-import { previewExifEntry } from './exif/formatter.js';
+import { IFD, EXIF_IMAGE_TAG, EXIF_TAG, TAG_NAMES } from './exif/constants.js';
+import { INSPECT_GROUPS } from './exif/definitions.js';
 import { createExifDisplayModel, inspectExif, getOrientation } from './exif/inspector.js';
-import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
+import { previewExifEntry } from './exif/formatter.js';
 import { inspectMpf } from './mpf/inspector.js';
 import { MP_TYPE_NAMES } from './mpf/definitions.js';
+import { formatAspectRatio, getDisplayDimensions } from './image-geometry.js';
+import { MAX_FILE_BYTES, MAX_FILE_MEGABYTE, parseJpeg } from './jpeg-parser.js';
+import { cleanedFilename, cleanJpeg, orientationWarning } from './jpeg-cleaner.js';
 import { collectImageReferences, createThumbnailPreview } from './images.js';
 
 // 表示上限数
@@ -42,9 +43,6 @@ const download    = get('download');
 const result      = get('result');
 const cleanStatus = get('clean-status');
 const orientation = get('orientation');
-
-// Inspectの表示順を格納するMap
-const inspectRanks = new Map(INSPECT_ORDER.map(([source, tag], rank) => [`${source}:${tag}`, rank]));
 
 let revision = 0;
 let input;
@@ -142,6 +140,51 @@ function inspectionFacts(container, entries){
     }));
 }
 
+function renderExifGroups(fieldsByTag){
+    const groups = INSPECT_GROUPS.map(({ label, tags }) => ({
+        label,
+        entries: tags.flatMap(([source, tag]) => {
+            const key     = `${source}:${tag}`;
+            const entries = fieldsByTag.get(key) ?? [];
+
+            fieldsByTag.delete(key);
+
+            return entries;
+        }),
+    }));
+
+    groups.push({ label: 'Other Exif fields', entries: [...fieldsByTag.values()].flat() });
+
+    const sections = [];
+
+    let remaining = LIST_VIEW_LIMIT;
+
+    for(const { label, entries } of groups){
+        if(remaining === 0){
+            break;
+        }
+        if(entries.length === 0){
+            continue;
+        }
+
+        const visible = entries.slice(0, remaining);
+        const section = node('section');
+        const list    = node('dl');
+
+        section.className = 'jpeg-exif-group';
+        list.className    = 'jpeg-facts jpeg-facts-divided jpeg-inspection-fields';
+
+        inspectionFacts(list, visible);
+
+        section.append(node('h3', label), list);
+        sections.push(section);
+
+        remaining -= visible.length;
+    }
+
+    get('exif-fields').replaceChildren(...sections);
+}
+
 function mode(){
     return options.querySelector('input:checked').value;
 }
@@ -157,7 +200,9 @@ function clearOutput(){
 }
 
 function updateOrientation(){
-    orientation.textContent = (mode() === 'metadata') ? input?.orientation ?? '' : '';
+    orientation.textContent = (mode() === 'metadata')
+        ? input?.orientation ?? ''
+        : '';
     orientation.hidden = (!orientation.textContent);
 }
 
@@ -169,12 +214,13 @@ function updateOrientation(){
  * @param {ReturnType<typeof inspectMpf>} mpf
  */
 function renderInspection(jpeg, inspections, mpf){
-    const fields      = [];
+    const fieldsByTag = new Map();
     const coordinates = [];
     const notes       = [];
     const rawTags     = [];
     const opaque      = new Set();
 
+    let fieldCount = 0;
     let gpsCount   = 0;
     let incomplete = false;
 
@@ -223,22 +269,26 @@ function renderInspection(jpeg, inspections, mpf){
 
         const display = createExifDisplayModel(exif);
 
-        // 定義済みタグ
-        for(const { source, tag, label, value } of display.fields){
-            const target = (source === IFD.GPS) ? coordinates : fields;
+        const location = {
+            marker: segment.name,
+            kind: segment.kind,
+            offset: segment.offset,
+        };
 
-            if(target === fields || target.length < LIST_VIEW_LIMIT){
-                target.push({
-                    label,
-                    source,
-                    value,
-                    rank: inspectRanks.get(`${source}:${tag}`) ?? INSPECT_ORDER.length,
-                    marker: segment.name,
-                    kind: segment.kind,
-                    offset: segment.offset,
-                });
+        for(const field of display.fields){
+            const key = `${field.source}:${field.tag}`;
+            if(!fieldsByTag.has(key)){
+                fieldsByTag.set(key, []);
             }
+            fieldsByTag.get(key).push({ ...field, ...location });
         }
+
+        fieldCount += display.fields.length;
+
+        coordinates.push(...display.gpsFields
+            .slice(0, LIST_VIEW_LIMIT - coordinates.length)
+            .map((field) => ({ ...field, ...location }))
+        );
 
         // 未定義タグ
         for(const { source, tag } of display.otherTags){
@@ -292,16 +342,13 @@ function renderInspection(jpeg, inspections, mpf){
     const summary = [
         (inspections.length) ? `${inspections.length} Exif segment(s).` : 'No Exif segments.',
         (gpsCount) ? `GPS directory found in ${gpsCount} segment(s).` : ((incomplete) ? 'GPS presence could not be determined.' : 'No Exif GPS directory detected.'),
-        ([fields, coordinates, rawTags].some((list) => (list.length >= LIST_VIEW_LIMIT))) ? `Tag display is limited to ${LIST_VIEW_LIMIT} entries per list.` : '',
+        ([fieldCount, coordinates.length, rawTags.length].some((count) => count >= LIST_VIEW_LIMIT)) ? `Tag display is limited to ${LIST_VIEW_LIMIT} entries per list.` : '',
         (opaque.size) ? `Detected without decoding: ${[...opaque].join(', ')}.` : ''
     ].filter(Boolean);
 
     get('exif-summary').textContent = summary.join(' ');
 
-    // Inspectsの行が `INSPECT_ORDER` の順になるようソート
-    fields.sort((a, b) => a.rank - b.rank);
-
-    inspectionFacts(get('exif-fields'), fields.slice(0, LIST_VIEW_LIMIT));
+    renderExifGroups(fieldsByTag);
     inspectionFacts(get('gps-fields'), coordinates);
 
     gps.hidden = (!coordinates.length);
